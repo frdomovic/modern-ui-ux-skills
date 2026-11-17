@@ -1,0 +1,811 @@
+<!doctype html>
+<!--
+PURPOSE: An illustrated field guide to all 30 Laws of UX. Each law gets a numbered plate with a small diagram,
+  a one-line definition and a practical "In UI" tip. Filter by category or search by name/definition.
+  Laws and definitions are paraphrased from Laws of UX by Jon Yablonski (lawsofux.com).
+LAWS & PRINCIPLES DEMONSTRATED (by the page itself):
+  - Chunking: 30 laws are split into 7 categories, and each card into number / name / diagram / definition / tip.
+  - Hick's Law + Choice Overload: one row of 8 single-select chips and one search field; no nested menus.
+  - Law of Similarity: every card has the same anatomy and the diagrams share one illustration language
+    (same stroke weight, ink + grey + one accent), so cards read as one family.
+  - Law of Common Region: each law sits in a bounded card; each diagram sits on its own tinted plate.
+  - Law of Proximity: tight spacing inside a card, generous gaps between cards and between page sections.
+  - Von Restorff Effect: the accent colour is reserved for the pressed chip, the card number and the subject of each diagram.
+  - Doherty Threshold: filtering is synchronous and instant; the result count updates in the same frame (aria-live polite).
+  - Postel's Law: search ignores case, apostrophes and accents ("pragnanz", "fitts" and "Fitts's" all match).
+  - Jakob's Law: conventional search field with a leading icon, clear button and Escape to clear; theme toggle top-right.
+  - Serial Position Effect: "All" comes first; the result count sits at the end of the controls where the eye lands.
+  - Aesthetic-Usability Effect: editorial serif headings and careful diagrams make a dense reference feel approachable.
+PATTERNS TO COPY:
+  - Single-select chip group: <button aria-pressed> inside role="group" with an accessible name; state mirrored to the URL hash.
+  - Live result count in a <p aria-live="polite">; empty state with a "Clear filters" action instead of a blank grid.
+  - Theme-safe inline SVG: no hard-coded fills; classes map strokes/fills to CSS custom properties that flip in dark mode.
+  - Diagrams use role="img" + aria-label describing what is drawn, so the illustration is meaningful to screen readers.
+  - Responsive card grid: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)).
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laws of UX, illustrated</title>
+<meta name="description" content="An illustrated field guide to the 30 Laws of UX, with a diagram, definition and practical tip for each.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400..650&family=Inter:wght@400..700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pin native controls (checkboxes, scrollbars, form fields) to the manually chosen theme. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- Page tokens: warm paper, ink, one vermilion accent ---------- */
+:root {
+  --hue: 55;
+  --font-serif: "Fraunces", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+
+  --bg: oklch(97.4% 0.011 80);
+  --surface: oklch(99.4% 0.004 80);
+  --surface-2: oklch(95.2% 0.012 80);
+  --border: oklch(89.5% 0.012 75);
+  --border-strong: oklch(62% 0.014 70);   /* >= 3:1 on surface for control boundaries */
+  --text: oklch(22% 0.014 60);
+  --text-2: oklch(43% 0.016 60);
+
+  --accent: oklch(52% 0.16 36);
+  --accent-hover: oklch(46% 0.15 36);
+  --accent-soft: oklch(94% 0.035 45);
+  --on-accent: #fff;
+  --primary: var(--accent);
+  --primary-soft: var(--accent-soft);
+  --focus-ring: var(--accent);
+
+  /* diagram tokens (the illustration language) */
+  --d-plate: oklch(96.4% 0.012 80);
+  --d-plate-line: oklch(91% 0.012 75);
+  --d-paper: oklch(99.6% 0.003 80);
+  --d-ink: oklch(30% 0.018 60);
+  --d-mute: oklch(68% 0.014 70);
+  --d-mute-soft: oklch(89% 0.012 72);
+  --d-text: oklch(28% 0.018 60);
+  --d-text-2: oklch(45% 0.016 60);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: oklch(16.5% 0.008 60);
+    --surface: oklch(20.5% 0.009 60);
+    --surface-2: oklch(25% 0.010 60);
+    --border: oklch(31% 0.010 60);
+    --border-strong: oklch(52% 0.012 60);
+    --text: oklch(95% 0.008 80);
+    --text-2: oklch(76% 0.012 75);
+    --accent: oklch(74% 0.13 42);
+    --accent-hover: oklch(80% 0.11 42);
+    --accent-soft: oklch(33% 0.06 40);
+    --on-accent: oklch(18% 0.02 40);
+    --d-plate: oklch(17.5% 0.008 60);
+    --d-plate-line: oklch(27% 0.01 60);
+    --d-paper: oklch(23% 0.009 60);
+    --d-ink: oklch(88% 0.010 75);
+    --d-mute: oklch(50% 0.012 65);
+    --d-mute-soft: oklch(31% 0.010 60);
+    --d-text: oklch(90% 0.010 75);
+    --d-text-2: oklch(73% 0.012 70);
+  }
+}
+:root[data-theme="dark"] {
+  --bg: oklch(16.5% 0.008 60);
+  --surface: oklch(20.5% 0.009 60);
+  --surface-2: oklch(25% 0.010 60);
+  --border: oklch(31% 0.010 60);
+  --border-strong: oklch(52% 0.012 60);
+  --text: oklch(95% 0.008 80);
+  --text-2: oklch(76% 0.012 75);
+  --accent: oklch(74% 0.13 42);
+  --accent-hover: oklch(80% 0.11 42);
+  --accent-soft: oklch(33% 0.06 40);
+  --on-accent: oklch(18% 0.02 40);
+  --d-plate: oklch(17.5% 0.008 60);
+  --d-plate-line: oklch(27% 0.01 60);
+  --d-paper: oklch(23% 0.009 60);
+  --d-ink: oklch(88% 0.010 75);
+  --d-mute: oklch(50% 0.012 65);
+  --d-mute-soft: oklch(31% 0.010 60);
+  --d-text: oklch(90% 0.010 75);
+  --d-text-2: oklch(73% 0.012 70);
+}
+
+/* ---------- Base ---------- */
+body { min-height: 100vh; overflow-x: hidden; }
+a { color: var(--accent); text-underline-offset: 0.18em; text-decoration-thickness: 1px; }
+a:hover { color: var(--accent-hover); text-decoration-thickness: 2px; }
+.wrap { width: min(100% - 2 * var(--gutter), 80rem); margin-inline: auto; }
+.mono { font-family: var(--font-mono); }
+.icon { width: 20px; height: 20px; flex: none; }
+
+/* ---------- Top bar ---------- */
+.topbar { border-bottom: 1px solid var(--border); }
+.topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); font-family: var(--font-serif); font-size: var(--step-1); font-weight: 560; color: var(--text); text-decoration: none; letter-spacing: -0.01em; min-height: var(--tap-min); }
+.brand:hover { color: var(--text); }
+.brand-mark { width: 28px; height: 28px; color: var(--accent); }
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border-radius: var(--r-full); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.icon-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.icon-btn:active { transform: scale(0.96); }
+.icon-btn .i-moon { display: none; }
+:root[data-theme="dark"] .icon-btn .i-sun { display: none; }
+:root[data-theme="dark"] .icon-btn .i-moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .icon-btn .i-sun { display: none; }
+  :root:not([data-theme="light"]) .icon-btn .i-moon { display: block; }
+}
+
+/* ---------- Hero ---------- */
+.hero { padding-block: clamp(2.5rem, 1.5rem + 4vw, 5rem) var(--s-8); display: grid; gap: var(--s-8); }
+@media (min-width: 60rem) { .hero { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: end; } }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 0 0 var(--s-4); font-weight: 500; }
+.hero h1 { font-family: var(--font-serif); font-size: var(--step-5); font-weight: 480; letter-spacing: -0.025em; line-height: 1.02; font-variation-settings: "opsz" 144; }
+.hero h1 em { font-style: italic; color: var(--accent); font-weight: 420; }
+.lede { font-size: var(--step-1); line-height: 1.5; color: var(--text-2); max-width: 52ch; margin: var(--s-5) 0 0; }
+.credit { margin: var(--s-4) 0 0; color: var(--text-2); max-width: var(--measure); }
+.key { border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); padding: var(--s-5); }
+.key h2 { font-family: var(--font-mono); font-size: var(--step--1); font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); margin-bottom: var(--s-3); }
+.key ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-3); }
+.key li { display: flex; align-items: center; gap: var(--s-3); }
+.key svg { width: 40px; height: 20px; flex: none; }
+
+/* ---------- Controls ---------- */
+.controls { background: color-mix(in oklch, var(--bg) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-block: 1px solid var(--border); padding-block: var(--s-4); }
+.controls .wrap { display: grid; gap: var(--s-3); }
+.controls .wrap > * { min-width: 0; }
+@media (min-width: 48rem) and (min-height: 40rem) { .controls { position: sticky; top: 0; z-index: var(--z-sticky); } }
+@media (min-width: 64rem) { .controls .wrap { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); align-items: end; column-gap: var(--s-6); } }
+.field { display: grid; gap: var(--s-1); min-width: 0; }
+.field label { font-size: var(--step--1); font-weight: 600; color: var(--text); }
+.search { position: relative; display: flex; align-items: center; }
+.search .icon { position: absolute; left: 12px; color: var(--text-2); pointer-events: none; }
+.search input { width: 100%; min-height: var(--tap-min); padding: 0 var(--s-12) 0 2.5rem; border-radius: var(--r-md); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out); }
+.search input::placeholder { color: var(--text-2); }
+.search input:hover { border-color: var(--text-2); }
+.search input:focus-visible { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 35%, transparent); }
+.search input::-webkit-search-cancel-button { display: none; }
+.search .clear { position: absolute; right: 2px; width: 40px; height: 40px; border: 0; background: transparent; border-radius: var(--r-sm); color: var(--text-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.search .clear:hover { color: var(--text); background: var(--surface-2); }
+.search .clear[hidden] { display: none; }
+.filter-label { font-size: var(--step--1); font-weight: 600; margin: 0 0 var(--s-1); }
+.chips { display: flex; gap: var(--s-2); overflow-x: auto; scrollbar-width: none; padding: 3px; margin: -3px; scroll-padding-inline: 3px; }
+.chips::-webkit-scrollbar { display: none; }
+@media (min-width: 48rem) { .chips { flex-wrap: wrap; overflow: visible; } }
+.chip { flex: none; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap-min); padding: 0 var(--s-4); border-radius: var(--r-full); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font-size: 0.9375rem; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.chip:hover { background: var(--surface-2); border-color: var(--text-2); }
+.chip:active { transform: scale(0.97); }
+.chip-n { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.chip[aria-pressed="true"] .chip-n { color: inherit; opacity: 0.85; }
+.chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-full); }
+.status-row { min-height: var(--tap-min); display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding-top: var(--s-6); }
+.count { margin: 0; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.count strong { color: var(--text); font-weight: 600; }
+
+/* ---------- Grid & cards ---------- */
+.grid-section { padding-block: var(--s-4) var(--section); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: var(--s-5); margin-top: var(--s-4); }
+.law { container-type: inline-size; display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: var(--s-5); box-shadow: var(--shadow-1); animation: card-in var(--dur-3) var(--ease-out) both; }
+.law[hidden] { display: none; }
+@keyframes card-in { from { opacity: 0.4; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.law-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.law-no { font-family: var(--font-mono); font-weight: 600; font-size: var(--step--1); color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.tag { font-size: 0.8125rem; font-weight: 500; color: var(--text-2); border: 1px solid var(--border); border-radius: var(--r-full); padding: 2px 10px; white-space: nowrap; }
+.law-name { font-family: var(--font-serif); font-size: var(--step-2); font-weight: 520; letter-spacing: -0.015em; line-height: 1.15; overflow-wrap: anywhere; font-variation-settings: "opsz" 72; }
+.plate { background: var(--d-plate); border: 1px solid var(--d-plate-line); border-radius: var(--r-md); padding: var(--s-3) var(--s-2); margin-block: var(--s-1); }
+.law-def { margin: 0; overflow-wrap: break-word; }
+.law-tip { margin: auto 0 0; padding-top: var(--s-3); border-top: 1px dashed var(--border); color: var(--text-2); overflow-wrap: break-word; }
+.law-tip strong { color: var(--text); font-weight: 600; }
+
+/* ---------- Diagram language ---------- */
+.dg { width: 100%; height: auto; aspect-ratio: 240 / 132; overflow: visible; }
+.dg .s, .dg .sm, .dg .sa, .dg .chk, .dg .smsoft { fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.dg .s { stroke: var(--d-ink); }
+.dg .sm { stroke: var(--d-mute); }
+.dg .sa { stroke: var(--accent); }
+.dg .smsoft { stroke: var(--d-mute-soft); stroke-width: 6; }
+.dg .chk { stroke: var(--d-paper); stroke-width: 2; }
+.dg .cur { stroke: var(--d-paper); stroke-width: 1.2; stroke-linejoin: round; }
+.dg .w2 { stroke-width: 2; } .dg .w25 { stroke-width: 2.5; } .dg .w3 { stroke-width: 3; } .dg .w6 { stroke-width: 6; }
+.dg .dash { stroke-dasharray: 4 4; }
+.dg .fi { fill: var(--d-ink); }
+.dg .fm { fill: var(--d-mute); }
+.dg .fms { fill: var(--d-mute-soft); }
+.dg .fa { fill: var(--accent); }
+.dg .fas { fill: var(--accent-soft); }
+.dg .fs { fill: var(--d-paper); }
+.dg text { font: 500 10px var(--font-sans); fill: var(--d-text); letter-spacing: 0; }
+.dg text.tm { fill: var(--d-text-2); }
+.dg text.ta { fill: var(--accent); }
+.dg text.on { fill: var(--on-accent); }
+.dg text.tb { font-weight: 650; }
+.dg text.mono { font-family: var(--font-mono); }
+.dg text.sm9 { font-size: 8.5px; }
+.dg text.big { font-size: 15px; font-weight: 500; }
+.dg text.tc { text-anchor: middle; }
+.dg text.te { text-anchor: end; }
+
+/* ---------- Empty state ---------- */
+.empty { text-align: center; padding: var(--s-16) var(--s-4); border: 1px dashed var(--border-strong); border-radius: var(--r-lg); margin-top: var(--s-4); background: var(--surface); }
+.empty[hidden] { display: none; }
+.empty > svg { width: 160px; height: auto; margin: 0 auto var(--s-5); }
+.empty h2 { font-family: var(--font-serif); font-size: var(--step-2); font-weight: 520; }
+.empty p { color: var(--text-2); margin: var(--s-2) auto var(--s-5); max-width: 44ch; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: var(--tap-min); padding: 0 var(--s-5); border-radius: var(--r-md); border: 1px solid var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; cursor: pointer; transition: background var(--dur-2) var(--ease-out); }
+.btn:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn:active { transform: scale(0.98); }
+.btn-ghost { background: transparent; color: var(--text); border-color: var(--border-strong); min-height: 40px; padding: 0 var(--s-3); font-weight: 500; font-size: 0.9375rem; }
+.btn-ghost:hover { background: var(--surface-2); border-color: var(--text-2); }
+.btn-ghost[hidden] { display: none; }
+
+/* ---------- Footer ---------- */
+.site-footer { border-top: 1px solid var(--border); padding-block: var(--s-10); color: var(--text-2); }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s-4) var(--s-8); justify-content: space-between; }
+.site-footer p { margin: 0; max-width: var(--measure); }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+</svg>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Laws of UX, illustrated: back to top">
+      <svg class="brand-mark" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="7" fill="none" stroke="currentColor" stroke-width="1.75"/><circle cx="10" cy="11" r="3" fill="currentColor"/><circle cx="18" cy="11" r="3" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M8 19h12" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+      Field guide
+    </a>
+    <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+      <svg class="icon i-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      <svg class="icon i-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero wrap" aria-labelledby="page-title">
+    <div>
+      <p class="eyebrow">A field guide in 30 plates</p>
+      <h1 id="page-title">The laws of UX, <em>drawn</em></h1>
+      <p class="lede">Thirty principles from psychology and engineering that explain how people see, decide and remember, each with a diagram and one thing to do about it in your interface.</p>
+      <p class="credit">Laws and definitions adapted from <a href="https://lawsofux.com/" rel="noopener">Laws of UX</a> by Jon Yablonski. Diagrams drawn for this guide.</p>
+    </div>
+    <aside class="key" aria-labelledby="key-title">
+      <h2 id="key-title">How to read the plates</h2>
+      <ul>
+        <li><svg viewBox="0 0 40 20" aria-hidden="true"><rect x="2" y="4" width="36" height="12" rx="6" style="fill:var(--accent)"/></svg><span>Accent marks what the law is about</span></li>
+        <li><svg viewBox="0 0 40 20" aria-hidden="true"><rect x="2" y="4" width="36" height="12" rx="6" style="fill:var(--d-mute)"/></svg><span>Grey is everything competing with it</span></li>
+        <li><svg viewBox="0 0 40 20" aria-hidden="true"><line x1="3" y1="10" x2="37" y2="10" style="stroke:var(--d-ink)" stroke-width="2" stroke-linecap="round" stroke-dasharray="4 4"/></svg><span>Dashed lines show the slower or ignored path</span></li>
+      </ul>
+    </aside>
+  </section>
+
+  <section class="controls" aria-label="Filter laws">
+    <div class="wrap">
+      <div class="field">
+        <label for="q">Search laws</label>
+        <div class="search">
+          <svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>
+          <input id="q" type="search" placeholder="Try memory or Fitts" autocomplete="off" spellcheck="false" aria-describedby="result-count">
+          <button class="clear" type="button" id="q-clear" aria-label="Clear search" hidden><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+        </div>
+      </div>
+      <div>
+        <p class="filter-label" id="cat-label">Category</p>
+        <div class="chips" role="group" aria-labelledby="cat-label">
+          <button type="button" class="chip" data-cat="all" aria-pressed="true">All <span class="chip-n">30</span></button>
+          <button type="button" class="chip" data-cat="perception" aria-pressed="false">Perception <span class="chip-n">7</span></button>
+          <button type="button" class="chip" data-cat="decision" aria-pressed="false">Decision-making <span class="chip-n">3</span></button>
+          <button type="button" class="chip" data-cat="memory" aria-pressed="false">Memory &amp; cognition <span class="chip-n">6</span></button>
+          <button type="button" class="chip" data-cat="interaction" aria-pressed="false">Interaction &amp; timing <span class="chip-n">3</span></button>
+          <button type="button" class="chip" data-cat="engagement" aria-pressed="false">Engagement <span class="chip-n">4</span></button>
+          <button type="button" class="chip" data-cat="expectations" aria-pressed="false">Expectations <span class="chip-n">3</span></button>
+          <button type="button" class="chip" data-cat="system" aria-pressed="false">System design <span class="chip-n">4</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="grid-section wrap" aria-labelledby="grid-title">
+    <h2 id="grid-title" class="visually-hidden">Laws</h2>
+    <div class="status-row">
+      <p class="count" id="result-count" aria-live="polite">Showing all <strong>30</strong> laws</p>
+      <button type="button" class="btn btn-ghost" id="reset-inline" hidden>
+        <svg class="icon" aria-hidden="true" style="width:16px;height:16px"><use href="#i-rotate"/></svg>Clear filters
+      </button>
+    </div>
+    <div class="grid" id="grid">
+      <article class="law" id="law-aesthetic" data-cat="perception">
+        <div class="law-meta"><span class="law-no">01</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Aesthetic-Usability Effect</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two identical forms: a rough, misaligned one rated harder to use, and a polished one with an accent button rated easier."><g transform="rotate(-2.5 62 50)"><rect class="sm fs" x="16" y="12" width="92" height="76" rx="1"/><line class="sm w3" x1="24" y1="25" x2="66" y2="25"/><line class="sm" x1="30" y1="37" x2="96" y2="37"/><line class="sm" x1="22" y1="48" x2="70" y2="48"/><rect class="sm" x="27" y="56" width="58" height="11"/><rect class="fm" x="58" y="72" width="38" height="11"/></g><rect class="s fs" x="132" y="12" width="92" height="76" rx="8"/><line class="s w3" x1="143" y1="26" x2="192" y2="26"/><line class="sm" x1="143" y1="37" x2="212" y2="37"/><line class="sm" x1="143" y1="47" x2="196" y2="47"/><rect class="sm" x="143" y="55" width="70" height="11" rx="3"/><rect class="fa" x="143" y="71" width="40" height="11" rx="5.5"/><rect class="fms" x="16" y="100" width="92" height="6" rx="3"/><rect class="fm" x="16" y="100" width="30" height="6" rx="3"/><rect class="fms" x="132" y="100" width="92" height="6" rx="3"/><rect class="fa" x="132" y="100" width="80" height="6" rx="3"/><text class="tm" x="16" y="124">Seems harder</text><text class="ta tb" x="132" y="124">Seems easier</text></svg></div>
+        <p class="law-def">Users often perceive aesthetically pleasing design as design that is more usable.</p>
+        <p class="law-tip"><strong>In UI:</strong> Polish the screens people see first, but test with real tasks so good looks do not hide real friction.</p>
+      </article>
+      <article class="law" id="law-choice" data-cat="decision">
+        <div class="law-meta"><span class="law-no">02</span><span class="tag">Decision-making</span></div>
+        <h3 class="law-name">Choice Overload</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A grid of 24 options with 3% choosing one, next to 6 options with 30% choosing one."><rect class="fm" x="18" y="14" width="9" height="9" rx="2"/><rect class="fm" x="31" y="14" width="9" height="9" rx="2"/><rect class="fm" x="44" y="14" width="9" height="9" rx="2"/><rect class="fm" x="57" y="14" width="9" height="9" rx="2"/><rect class="fm" x="70" y="14" width="9" height="9" rx="2"/><rect class="fm" x="83" y="14" width="9" height="9" rx="2"/><rect class="fm" x="18" y="27" width="9" height="9" rx="2"/><rect class="fm" x="31" y="27" width="9" height="9" rx="2"/><rect class="fm" x="44" y="27" width="9" height="9" rx="2"/><rect class="fm" x="57" y="27" width="9" height="9" rx="2"/><rect class="fm" x="70" y="27" width="9" height="9" rx="2"/><rect class="fm" x="83" y="27" width="9" height="9" rx="2"/><rect class="fm" x="18" y="40" width="9" height="9" rx="2"/><rect class="fm" x="31" y="40" width="9" height="9" rx="2"/><rect class="fm" x="44" y="40" width="9" height="9" rx="2"/><rect class="fm" x="57" y="40" width="9" height="9" rx="2"/><rect class="fm" x="70" y="40" width="9" height="9" rx="2"/><rect class="fm" x="83" y="40" width="9" height="9" rx="2"/><rect class="fm" x="18" y="53" width="9" height="9" rx="2"/><rect class="fm" x="31" y="53" width="9" height="9" rx="2"/><rect class="fm" x="44" y="53" width="9" height="9" rx="2"/><rect class="fm" x="57" y="53" width="9" height="9" rx="2"/><rect class="fm" x="70" y="53" width="9" height="9" rx="2"/><rect class="fm" x="83" y="53" width="9" height="9" rx="2"/><rect class="s fas" x="144" y="18" width="16" height="16" rx="3"/><rect class="s fas" x="168" y="18" width="16" height="16" rx="3"/><rect class="s fas" x="192" y="18" width="16" height="16" rx="3"/><rect class="s fas" x="144" y="40" width="16" height="16" rx="3"/><rect class="s fas" x="168" y="40" width="16" height="16" rx="3"/><rect class="s fas" x="192" y="40" width="16" height="16" rx="3"/><text class="tm" x="18" y="80">24 options</text><text class="tm" x="144" y="80">6 options</text><rect class="fms" x="18" y="88" width="80" height="8" rx="4"/><rect class="fa" x="18" y="88" width="6" height="8" rx="3"/><rect class="fms" x="144" y="88" width="80" height="8" rx="4"/><rect class="fa" x="144" y="88" width="60" height="8" rx="4"/><text class="tb" x="18" y="116">3% bought</text><text class="ta tb" x="144" y="116">30% bought</text></svg></div>
+        <p class="law-def">People get overwhelmed when presented with a large number of options, and often choose nothing.</p>
+        <p class="law-tip"><strong>In UI:</strong> Lead with two or three recommended options and put the full catalogue behind filters or comparison.</p>
+      </article>
+      <article class="law" id="law-chunking" data-cat="memory">
+        <div class="law-meta"><span class="law-no">03</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Chunking</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A dense wall of text lines turned into three short chunks, each with its own heading."><line class="sm w25" x1="16" y1="16" x2="98" y2="16"/><line class="sm w25" x1="16" y1="26" x2="92" y2="26"/><line class="sm w25" x1="16" y1="36" x2="100" y2="36"/><line class="sm w25" x1="16" y1="46" x2="86" y2="46"/><line class="sm w25" x1="16" y1="56" x2="96" y2="56"/><line class="sm w25" x1="16" y1="66" x2="100" y2="66"/><line class="sm w25" x1="16" y1="76" x2="90" y2="76"/><line class="sm w25" x1="16" y1="86" x2="78" y2="86"/><line class="s" x1="108" y1="50" x2="128" y2="50"/><polyline class="s" points="122.8,53.0 128,50 122.8,47.0"/><line class="sa w3" x1="140" y1="14" x2="170" y2="14"/><line class="sm w25" x1="140" y1="23" x2="224" y2="23"/><line class="sm w25" x1="140" y1="31" x2="206" y2="31"/><line class="sa w3" x1="140" y1="44" x2="176" y2="44"/><line class="sm w25" x1="140" y1="53" x2="224" y2="53"/><line class="sm w25" x1="140" y1="61" x2="198" y2="61"/><line class="sa w3" x1="140" y1="74" x2="182" y2="74"/><line class="sm w25" x1="140" y1="83" x2="224" y2="83"/><line class="sm w25" x1="140" y1="91" x2="190" y2="91"/><text class="tm" x="16" y="122">Wall of text</text><text class="ta tb" x="140" y="122">Chunked</text></svg></div>
+        <p class="law-def">Breaking information into small, meaningful groups makes it easier to scan, understand and remember.</p>
+        <p class="law-tip"><strong>In UI:</strong> Group long pages under clear headings and split dense forms into short, labelled sections.</p>
+      </article>
+      <article class="law" id="law-bias" data-cat="decision">
+        <div class="law-meta"><span class="law-no">04</span><span class="tag">Decision-making</span></div>
+        <h3 class="law-name">Cognitive Bias</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two identical circles, one surrounded by large circles and one by small ones, so they look different in size."><circle class="fm" cx="93.0" cy="58.0" r="17"/><circle class="fm" cx="76.5" cy="86.6" r="17"/><circle class="fm" cx="43.5" cy="86.6" r="17"/><circle class="fm" cx="27.0" cy="58.0" r="17"/><circle class="fm" cx="43.5" cy="29.4" r="17"/><circle class="fm" cx="76.5" cy="29.4" r="17"/><circle class="fm" cx="201.0" cy="58.0" r="5"/><circle class="fm" cx="194.8" cy="72.8" r="5"/><circle class="fm" cx="180.0" cy="79.0" r="5"/><circle class="fm" cx="165.2" cy="72.8" r="5"/><circle class="fm" cx="159.0" cy="58.0" r="5"/><circle class="fm" cx="165.2" cy="43.2" r="5"/><circle class="fm" cx="180.0" cy="37.0" r="5"/><circle class="fm" cx="194.8" cy="43.2" r="5"/><circle class="fa" cx="60" cy="58" r="10"/><circle class="fa" cx="180" cy="58" r="10"/><text class="tc" x="120" y="124">Same circle, judged differently</text></svg></div>
+        <p class="law-def">Systematic errors in thinking and recall shape how people perceive options and make decisions.</p>
+        <p class="law-tip"><strong>In UI:</strong> Defaults, framing and anchors steer choices, so set them in the user&#x27;s interest and never as a trap.</p>
+      </article>
+      <article class="law" id="law-load" data-cat="memory">
+        <div class="law-meta"><span class="law-no">05</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Cognitive Load</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two containers: one overfilled with clutter blocks spilling out, one holding only the task with room to spare."><path class="s" d="M24 22 V96 H96 V22"/><path class="s" d="M144 22 V96 H216 V22"/><line class="sm dash" x1="24" y1="22" x2="96" y2="22"/><line class="sm dash" x1="144" y1="22" x2="216" y2="22"/><rect class="fa" x="28" y="79" width="30" height="13" rx="2"/><rect class="fm" x="62" y="79" width="30" height="13" rx="2"/><rect class="fm" x="28" y="63" width="30" height="13" rx="2"/><rect class="fm" x="62" y="63" width="30" height="13" rx="2"/><rect class="fm" x="28" y="47" width="30" height="13" rx="2"/><rect class="fa" x="62" y="47" width="30" height="13" rx="2"/><rect class="fm" x="28" y="31" width="30" height="13" rx="2"/><rect class="fm" x="62" y="31" width="30" height="13" rx="2"/><rect class="fm" x="44" y="15" width="30" height="13" rx="2"/><rect class="fm" x="96" y="6" width="30" height="13" rx="2" transform="rotate(24 111 12)"/><rect class="fa" x="148" y="79" width="30" height="13" rx="2"/><rect class="fa" x="182" y="79" width="30" height="13" rx="2"/><rect class="fm" x="148" y="63" width="30" height="13" rx="2"/><text class="tm tc" x="60" y="118">Clutter spills over</text><text class="ta tb tc" x="180" y="118">Room to think</text></svg></div>
+        <p class="law-def">The amount of mental effort needed to understand and use an interface; past capacity, people miss things.</p>
+        <p class="law-tip"><strong>In UI:</strong> Remove decoration and duplicate controls that compete with the task, and reveal advanced options on demand.</p>
+      </article>
+      <article class="law" id="law-doherty" data-cat="interaction">
+        <div class="law-meta"><span class="law-no">06</span><span class="tag">Interaction &amp; timing</span></div>
+        <h3 class="law-name">Doherty Threshold</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A timeline from 0 to 1 second with the first 400 milliseconds marked as instant and the rest as attention drifting."><rect class="sa fas" x="16" y="52" width="83" height="22" rx="3"/><rect class="sm fms" x="99" y="52" width="125" height="22" rx="3"/><line class="s" x1="16" y1="86" x2="224" y2="86"/><line class="s" x1="16" y1="82" x2="16" y2="90"/><line class="s" x1="224" y1="82" x2="224" y2="90"/><line class="sa w25" x1="99" y1="40" x2="99" y2="92"/><text class="ta tb tc" x="57" y="66">Instant</text><text class="tm tc" x="161" y="66">Attention drifts</text><text class="mono" x="16" y="106">0</text><text class="ta tb mono tc" x="99" y="106">400 ms</text><text class="mono te" x="224" y="106">1 s</text><text class="tc" x="99" y="32">Respond within</text></svg></div>
+        <p class="law-def">Productivity soars when a system responds in under 400 ms, so neither the person nor the computer waits.</p>
+        <p class="law-tip"><strong>In UI:</strong> Answer every action within 100 ms and cover anything slower with optimistic updates or skeletons.</p>
+      </article>
+      <article class="law" id="law-fitts" data-cat="interaction">
+        <div class="law-meta"><span class="law-no">07</span><span class="tag">Interaction &amp; timing</span></div>
+        <h3 class="law-name">Fitts&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A cursor with a short arrow to a large nearby target, marked fast, and a long dashed arrow to a small distant target, marked slow."><circle class="sa fas" cx="90" cy="42" r="23"/><circle class="fa" cx="90" cy="42" r="6"/><circle class="s fs" cx="214" cy="100" r="6"/><line class="sa w2" x1="36" y1="60" x2="64" y2="50"/><polyline class="sa w2" points="60.1,54.6 64,50 58.1,48.9"/><line class="sm dash" x1="38" y1="74" x2="204" y2="98"/><polyline class="sm" points="198.4,100.2 204,98 199.3,94.3"/><path class="fi cur" d="M20 58 L20 76 L24.6 71.6 L27.8 79 L30.6 77.8 L27.4 70.6 L33.6 70.4 Z"/><text class="ta tb" x="120" y="34">Near, large: fast</text><text class="tm te" x="224" y="124">Far, small: slow</text></svg></div>
+        <p class="law-def">The time to reach a target depends on its distance and size: closer and larger is faster.</p>
+        <p class="law-tip"><strong>In UI:</strong> Make primary actions large and place them near where the pointer or thumb already is.</p>
+      </article>
+      <article class="law" id="law-flow" data-cat="engagement">
+        <div class="law-meta"><span class="law-no">08</span><span class="tag">Engagement</span></div>
+        <h3 class="law-name">Flow</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A chart with skill on the horizontal axis and challenge on the vertical; a diagonal flow channel sits between anxiety above and boredom below."><polygon class="sa fas" points="30,110 30,88 196,14 224,14 224,36 58,110"/><path class="s" d="M30 12 V110 H226"/><text class="ta tb tc" x="0" y="0" transform="translate(128 63) rotate(-24)">Flow channel</text><text class="tm" x="46" y="30">Anxiety</text><text class="tm te" x="212" y="96">Boredom</text><text class="te" x="226" y="126">Skill</text><text class="tc" transform="translate(16 62) rotate(-90)" x="0" y="0">Challenge</text></svg></div>
+        <p class="law-def">A state of full immersion that happens when the challenge of a task matches the person&#x27;s skill.</p>
+        <p class="law-tip"><strong>In UI:</strong> Scale difficulty with the user: gentle defaults for newcomers, shortcuts and power features for experts.</p>
+      </article>
+      <article class="law" id="law-goal" data-cat="engagement">
+        <div class="law-meta"><span class="law-no">09</span><span class="tag">Engagement</span></div>
+        <h3 class="law-name">Goal-Gradient Effect</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="An effort curve that rises sharply as a progress bar nears a goal flag."><path class="sa w25" d="M20 92 C 110 90, 168 78, 200 26"/><circle class="fa" cx="51.0" cy="90.8" r="3"/><circle class="fa" cx="96.8" cy="86.0" r="3"/><circle class="fa" cx="131.8" cy="77.8" r="3"/><circle class="fa" cx="158.1" cy="66.3" r="3"/><circle class="fa" cx="177.6" cy="52.6" r="3"/><circle class="fa" cx="191.8" cy="37.7" r="3"/><line class="s" x1="212" y1="104" x2="212" y2="14"/><path class="fa" d="M212 14 L228 20 L212 26 Z"/><rect class="fms" x="20" y="104" width="186" height="6" rx="3"/><rect class="fa" x="20" y="104" width="150" height="6" rx="3"/><text class="tm" x="20" y="22">Effort per step</text><text class="tm" x="20" y="126">Start</text><text class="ta tb te" x="228" y="126">Goal</text></svg></div>
+        <p class="law-def">The motivation to finish rises as people get closer to the goal.</p>
+        <p class="law-tip"><strong>In UI:</strong> Show progress clearly, and give a head start, like a setup checklist that begins partly done.</p>
+      </article>
+      <article class="law" id="law-hick" data-cat="decision">
+        <div class="law-meta"><span class="law-no">10</span><span class="tag">Decision-making</span></div>
+        <h3 class="law-name">Hick&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A logarithmic curve of decision time rising with the number of choices from 1 to 10."><path class="s" d="M32 12 V104 H226"/><path class="sa w25" d="M32.0 80.0 L52.0 66.0 L72.0 56.0 L92.0 48.3 L112.0 42.0 L132.0 36.6 L152.0 32.0 L172.0 27.9 L192.0 24.3 L212.0 21.0"/><circle class="fa" cx="32.0" cy="80.0" r="3"/><circle class="fa" cx="52.0" cy="66.0" r="3"/><circle class="fa" cx="72.0" cy="56.0" r="3"/><circle class="fa" cx="92.0" cy="48.3" r="3"/><circle class="fa" cx="112.0" cy="42.0" r="3"/><circle class="fa" cx="132.0" cy="36.6" r="3"/><circle class="fa" cx="152.0" cy="32.0" r="3"/><circle class="fa" cx="172.0" cy="27.9" r="3"/><circle class="fa" cx="192.0" cy="24.3" r="3"/><circle class="fa" cx="212.0" cy="21.0" r="3"/><text class="tm" x="38" y="18">Decision time</text><text class="mono tc" x="32" y="120">1</text><text class="mono tc" x="212" y="120">10</text><text class="tm tc" x="122" y="120">Number of choices</text></svg></div>
+        <p class="law-def">The time it takes to decide grows with the number and complexity of choices.</p>
+        <p class="law-tip"><strong>In UI:</strong> Cut options per step, highlight the recommended one, and break long decisions into stages.</p>
+      </article>
+      <article class="law" id="law-jakob" data-cat="expectations">
+        <div class="law-meta"><span class="law-no">11</span><span class="tag">Expectations</span></div>
+        <h3 class="law-name">Jakob&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two browser wireframes with the same layout, logo top-left and search top-right, joined by an equals sign."><rect class="s fs" x="12" y="12" width="98" height="82" rx="6"/><line class="sm" x1="12" y1="24" x2="110" y2="24"/><circle class="fm" cx="19" cy="18" r="1.6"/><circle class="fm" cx="24" cy="18" r="1.6"/><circle class="fm" cx="29" cy="18" r="1.6"/><rect class="fi" x="20" y="31" width="14" height="7" rx="1.5"/><line class="sm" x1="42" y1="34.5" x2="54" y2="34.5"/><line class="sm" x1="59" y1="34.5" x2="71" y2="34.5"/><rect class="sm" x="80" y="30.5" width="22" height="8" rx="4"/><rect class="fms" x="20" y="45" width="82" height="21" rx="3"/><rect class="fms" x="20" y="72" width="24" height="14" rx="2"/><rect class="fms" x="49" y="72" width="24" height="14" rx="2"/><rect class="fms" x="78" y="72" width="24" height="14" rx="2"/><rect class="s fs" x="130" y="12" width="98" height="82" rx="6"/><line class="sm" x1="130" y1="24" x2="228" y2="24"/><circle class="fm" cx="137" cy="18" r="1.6"/><circle class="fm" cx="142" cy="18" r="1.6"/><circle class="fm" cx="147" cy="18" r="1.6"/><rect class="fa" x="138" y="31" width="14" height="7" rx="1.5"/><line class="sm" x1="160" y1="34.5" x2="172" y2="34.5"/><line class="sm" x1="177" y1="34.5" x2="189" y2="34.5"/><rect class="sm" x="198" y="30.5" width="22" height="8" rx="4"/><rect class="fms" x="138" y="45" width="82" height="21" rx="3"/><rect class="fms" x="138" y="72" width="24" height="14" rx="2"/><rect class="fms" x="167" y="72" width="24" height="14" rx="2"/><rect class="fms" x="196" y="72" width="24" height="14" rx="2"/><text class="tm tc" x="61" y="116">Sites they know</text><text class="ta tb tc" x="179" y="116">Your site</text><text class="tb big tc" x="120" y="56">=</text></svg></div>
+        <p class="law-def">Users spend most of their time on other products, so they expect yours to work the same way.</p>
+        <p class="law-tip"><strong>In UI:</strong> Keep conventions: logo top-left, search top-right, standard icons, and familiar form patterns.</p>
+      </article>
+      <article class="law" id="law-region" data-cat="perception">
+        <div class="law-meta"><span class="law-no">12</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Law of Common Region</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Six equally spaced dots split into two groups of three by two rounded boxes."><rect class="sa fas" x="20" y="38" width="98" height="44" rx="12"/><rect class="sa fas" x="124" y="38" width="98" height="44" rx="12"/><circle class="fi" cx="36" cy="60" r="7"/><circle class="fi" cx="70" cy="60" r="7"/><circle class="fi" cx="104" cy="60" r="7"/><circle class="fi" cx="138" cy="60" r="7"/><circle class="fi" cx="172" cy="60" r="7"/><circle class="fi" cx="206" cy="60" r="7"/><text class="tc" x="120" y="112">Equal spacing, two groups</text></svg></div>
+        <p class="law-def">Elements inside a shared boundary are perceived as a group.</p>
+        <p class="law-tip"><strong>In UI:</strong> Use cards, panels and subtle backgrounds to bundle related controls and content.</p>
+      </article>
+      <article class="law" id="law-proximity" data-cat="perception">
+        <div class="law-meta"><span class="law-no">13</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Law of Proximity</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A row of evenly spaced dots read as one group, above a row of the same dots spaced into three clusters."><circle class="fm" cx="32" cy="40" r="5.5"/><circle class="fm" cx="54" cy="40" r="5.5"/><circle class="fm" cx="76" cy="40" r="5.5"/><circle class="fm" cx="98" cy="40" r="5.5"/><circle class="fm" cx="120" cy="40" r="5.5"/><circle class="fm" cx="142" cy="40" r="5.5"/><circle class="fm" cx="164" cy="40" r="5.5"/><circle class="fm" cx="186" cy="40" r="5.5"/><circle class="fm" cx="208" cy="40" r="5.5"/><circle class="fa" cx="23" cy="90" r="5.5"/><circle class="fa" cx="38" cy="90" r="5.5"/><circle class="fa" cx="53" cy="90" r="5.5"/><circle class="fa" cx="105" cy="90" r="5.5"/><circle class="fa" cx="120" cy="90" r="5.5"/><circle class="fa" cx="135" cy="90" r="5.5"/><circle class="fa" cx="187" cy="90" r="5.5"/><circle class="fa" cx="202" cy="90" r="5.5"/><circle class="fa" cx="217" cy="90" r="5.5"/><text class="tm" x="24" y="20">Even gaps: one row</text><text class="ta tb" x="24" y="118">Uneven gaps: three groups</text></svg></div>
+        <p class="law-def">Objects close to each other are perceived as belonging together.</p>
+        <p class="law-tip"><strong>In UI:</strong> Space labels tight to their fields and leave larger gaps between unrelated groups.</p>
+      </article>
+      <article class="law" id="law-pragnanz" data-cat="perception">
+        <div class="law-meta"><span class="law-no">14</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Law of Prägnanz</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="An overlapping tangle of lines is read as three simple shapes: a circle, a square and a triangle."><circle class="s" cx="46" cy="54" r="24"/><rect class="s" x="48" y="40" width="40" height="40"/><polygon class="s" points="30,92 58,46 86,92"/><line class="sm" x1="100" y1="62" x2="122" y2="62"/><polyline class="sm" points="116.8,65.0 122,62 116.8,59.0"/><circle class="sa w25" cx="146" cy="62" r="13"/><rect class="sa w25" x="168" y="49" width="26" height="26"/><polygon class="sa w25" points="200,75 212,51 224,75"/><text class="tm tc" x="58" y="120">What is drawn</text><text class="ta tb tc" x="184" y="120">What we see</text></svg></div>
+        <p class="law-def">People interpret ambiguous or complex images in the simplest form possible.</p>
+        <p class="law-tip"><strong>In UI:</strong> Prefer simple, clear shapes for icons and layouts; complex visuals take more effort to decode.</p>
+      </article>
+      <article class="law" id="law-similarity" data-cat="perception">
+        <div class="law-meta"><span class="law-no">15</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Law of Similarity</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A grid of dots where alternating columns are coloured differently, so the grid reads as columns rather than rows."><circle class="fa" cx="40" cy="20" r="7"/><circle class="fa" cx="40" cy="42" r="7"/><circle class="fa" cx="40" cy="64" r="7"/><circle class="fa" cx="40" cy="86" r="7"/><circle class="fm" cx="72" cy="20" r="7"/><circle class="fm" cx="72" cy="42" r="7"/><circle class="fm" cx="72" cy="64" r="7"/><circle class="fm" cx="72" cy="86" r="7"/><circle class="fa" cx="104" cy="20" r="7"/><circle class="fa" cx="104" cy="42" r="7"/><circle class="fa" cx="104" cy="64" r="7"/><circle class="fa" cx="104" cy="86" r="7"/><circle class="fm" cx="136" cy="20" r="7"/><circle class="fm" cx="136" cy="42" r="7"/><circle class="fm" cx="136" cy="64" r="7"/><circle class="fm" cx="136" cy="86" r="7"/><circle class="fa" cx="168" cy="20" r="7"/><circle class="fa" cx="168" cy="42" r="7"/><circle class="fa" cx="168" cy="64" r="7"/><circle class="fa" cx="168" cy="86" r="7"/><circle class="fm" cx="200" cy="20" r="7"/><circle class="fm" cx="200" cy="42" r="7"/><circle class="fm" cx="200" cy="64" r="7"/><circle class="fm" cx="200" cy="86" r="7"/><text class="tc" x="120" y="124">Read as columns, not rows</text></svg></div>
+        <p class="law-def">Elements that look alike are perceived as related, even when they are far apart.</p>
+        <p class="law-tip"><strong>In UI:</strong> Style all links one way and all actions another, and never give unrelated things the same look.</p>
+      </article>
+      <article class="law" id="law-connected" data-cat="perception">
+        <div class="law-meta"><span class="law-no">16</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Law of Uniform Connectedness</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A row of unlinked dots, and below it the same dots joined by lines into pairs."><circle class="fm" cx="30" cy="36" r="6"/><circle class="fm" cx="56" cy="36" r="6"/><circle class="fm" cx="82" cy="36" r="6"/><circle class="fm" cx="108" cy="36" r="6"/><circle class="fm" cx="134" cy="36" r="6"/><circle class="fm" cx="160" cy="36" r="6"/><circle class="fm" cx="186" cy="36" r="6"/><circle class="fm" cx="212" cy="36" r="6"/><line class="sa w3" x1="30" y1="92" x2="56" y2="92"/><line class="sa w3" x1="82" y1="92" x2="108" y2="92"/><line class="sa w3" x1="134" y1="92" x2="160" y2="92"/><line class="sa w3" x1="186" y1="92" x2="212" y2="92"/><circle class="fa" cx="30" cy="92" r="6"/><circle class="fa" cx="56" cy="92" r="6"/><circle class="fa" cx="82" cy="92" r="6"/><circle class="fa" cx="108" cy="92" r="6"/><circle class="fa" cx="134" cy="92" r="6"/><circle class="fa" cx="160" cy="92" r="6"/><circle class="fa" cx="186" cy="92" r="6"/><circle class="fa" cx="212" cy="92" r="6"/><text class="tm" x="24" y="18">Unlinked: one row</text><text class="ta tb" x="24" y="122">Linked: read as pairs</text></svg></div>
+        <p class="law-def">Elements connected by lines or shared frames are perceived as more related than unconnected ones.</p>
+        <p class="law-tip"><strong>In UI:</strong> Join steps in a flow with a line, and connect related items in timelines and steppers.</p>
+      </article>
+      <article class="law" id="law-mental" data-cat="expectations">
+        <div class="law-meta"><span class="law-no">17</span><span class="tag">Expectations</span></div>
+        <h3 class="law-name">Mental Model</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two overlapping circles, what users expect and how it works, with the overlap marked as the fit to design for."><defs><clipPath id="mm-clip"><circle cx="90" cy="58" r="46"/></clipPath></defs><circle class="fas" cx="150" cy="58" r="46" clip-path="url(#mm-clip)"/><circle class="sm" cx="90" cy="58" r="46"/><circle class="s" cx="150" cy="58" r="46"/><text class="tm tc" x="70" y="62">Expected</text><text class="tc" x="172" y="62">Actual</text><text class="ta tb tc" x="120" y="62">Fit</text><text class="tc" x="120" y="124">Design for the overlap</text></svg></div>
+        <p class="law-def">A compressed model of how a system works, built from what people already believe about it.</p>
+        <p class="law-tip"><strong>In UI:</strong> Interview and observe to find users&#x27; models, then name things and place them where people expect.</p>
+      </article>
+      <article class="law" id="law-miller" data-cat="memory">
+        <div class="law-meta"><span class="law-no">18</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Miller&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="The phone number 4155550132 as ten separate digits, then as three chunks: 415, 555, 0132."><text class="tm" x="20" y="16">10 separate digits</text><rect class="sm fs" x="20" y="22" width="164" height="26" rx="5"/><text class="mono big tc" x="102" y="40">4155550132</text><text class="ta tb" x="20" y="72">3 chunks</text><rect class="sa fas" x="20" y="78" width="46" height="26" rx="5"/><rect class="sa fas" x="74" y="78" width="46" height="26" rx="5"/><rect class="sa fas" x="128" y="78" width="58" height="26" rx="5"/><text class="mono big tc" x="43" y="96">415</text><text class="mono big tc" x="97" y="96">555</text><text class="mono big tc" x="157" y="96">0132</text></svg></div>
+        <p class="law-def">The average person can hold about 7, plus or minus 2, items in working memory.</p>
+        <p class="law-tip"><strong>In UI:</strong> Do not use 7 as a hard rule for menus; instead format long values so they read as a few chunks.</p>
+      </article>
+      <article class="law" id="law-occam" data-cat="system">
+        <div class="law-meta"><span class="law-no">19</span><span class="tag">System design</span></div>
+        <h3 class="law-name">Occam&#x27;s Razor</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two routes from A to B: a winding dashed path and a straight accent line labelled fewest assumptions."><path class="sm dash" d="M28 70 C 40 16, 74 14, 84 44 S 108 104, 128 60 S 162 6, 176 34 S 196 86, 212 70"/><line class="sa w25" x1="28" y1="70" x2="212" y2="70"/><circle class="fi" cx="28" cy="70" r="5"/><circle class="fi" cx="212" cy="70" r="5"/><text class="tb tc" x="28" y="92">A</text><text class="tb tc" x="212" y="92">B</text><text class="ta tb tc" x="120" y="120">Fewest assumptions wins</text></svg></div>
+        <p class="law-def">Among competing solutions, prefer the one with the fewest assumptions.</p>
+        <p class="law-tip"><strong>In UI:</strong> Before adding a setting or step, ask what you can remove while the task still works.</p>
+      </article>
+      <article class="law" id="law-active" data-cat="expectations">
+        <div class="law-meta"><span class="law-no">20</span><span class="tag">Expectations</span></div>
+        <h3 class="law-name">Paradox of the Active User</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A person bypasses an open manual and goes straight to using the app."><rect class="sm fs" x="98" y="10" width="40" height="34" rx="3"/><line class="sm" x1="118" y1="10" x2="118" y2="44"/><line class="sm" x1="104" y1="20" x2="113" y2="20"/><line class="sm" x1="104" y1="27" x2="113" y2="27"/><line class="sm" x1="123" y1="20" x2="132" y2="20"/><line class="sm" x1="123" y1="27" x2="132" y2="27"/><path class="sm dash" d="M38 74 C 50 30, 70 26, 92 26"/><path class="sm dash" d="M144 26 C 170 26, 186 34, 192 52"/><polyline class="sm" points="187.4,48.1 192,52 193.0,46.1"/><circle class="fi" cx="24" cy="72" r="6"/><path class="fi" d="M14 96 C 14 82, 34 82, 34 96 Z"/><rect class="s fs" x="166" y="58" width="58" height="44" rx="5"/><line class="sm" x1="166" y1="68" x2="224" y2="68"/><rect class="fa" x="174" y="76" width="22" height="18" rx="2"/><line class="sm" x1="202" y1="80" x2="218" y2="80"/><line class="sm" x1="202" y1="88" x2="214" y2="88"/><line class="sa w25" x1="42" y1="86" x2="160" y2="86"/><polyline class="sa w25" points="154.8,89.0 160,86 154.8,83.0"/><text class="tm tc" x="118" y="58">Manual</text><text class="ta tb tc" x="100" y="106">Starts using it</text></svg></div>
+        <p class="law-def">Users never read manuals; they start using the software immediately.</p>
+        <p class="law-tip"><strong>In UI:</strong> Put help where the work happens: inline hints, good empty states and tooltips, not a separate guide.</p>
+      </article>
+      <article class="law" id="law-pareto" data-cat="system">
+        <div class="law-meta"><span class="law-no">21</span><span class="tag">System design</span></div>
+        <h3 class="law-name">Pareto Principle</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Two bars: 20 percent of effort maps to 80 percent of results."><polygon class="fas" points="64,44 96,44 192,78 64,78"/><rect class="fa" x="64" y="24" width="32" height="20" rx="3"/><rect class="fms" x="96" y="24" width="128" height="20" rx="3"/><rect class="fa" x="64" y="78" width="128" height="20" rx="3"/><rect class="fms" x="192" y="78" width="32" height="20" rx="3"/><text class="tb" x="16" y="38">Effort</text><text class="tb" x="16" y="92">Results</text><text class="on tb mono tc" x="80" y="38">20%</text><text class="mono tc" x="160" y="38">80%</text><text class="on tb mono tc" x="128" y="92">80%</text><text class="mono tc" x="208" y="92">20%</text><text class="tm" x="64" y="122">A few causes drive most outcomes</text></svg></div>
+        <p class="law-def">Roughly 80% of the effects come from 20% of the causes.</p>
+        <p class="law-tip"><strong>In UI:</strong> Find the few flows most people use and give them the best design, speed and testing.</p>
+      </article>
+      <article class="law" id="law-parkinson" data-cat="interaction">
+        <div class="law-meta"><span class="law-no">22</span><span class="tag">Interaction &amp; timing</span></div>
+        <h3 class="law-name">Parkinson&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="The same amount of work stretched to fill a 2-day and a 2-week deadline."><text class="tm" x="16" y="20">Deadline in 2 days</text><rect class="fa" x="16" y="28" width="40" height="14" rx="3"/><rect class="fas sa" x="56" y="28" width="44" height="14" rx="3"/><line class="s w25" x1="104" y1="26" x2="104" y2="46"/><text class="tm" x="16" y="70">Deadline in 2 weeks</text><rect class="fa" x="16" y="78" width="40" height="14" rx="3"/><rect class="fas sa" x="56" y="78" width="160" height="14" rx="3"/><line class="s w25" x1="220" y1="76" x2="220" y2="96"/><rect class="fa" x="16" y="114" width="10" height="10" rx="2"/><text class="" x="31" y="123">Actual work</text><rect class="fas sa" x="112" y="114" width="10" height="10" rx="2"/><text class="" x="127" y="123">Expands to fill</text></svg></div>
+        <p class="law-def">Any task expands to fill all of the time available for it.</p>
+        <p class="law-tip"><strong>In UI:</strong> Shorten tasks for users: autofill, saved details and sensible defaults beat generous time limits.</p>
+      </article>
+      <article class="law" id="law-peak" data-cat="engagement">
+        <div class="law-meta"><span class="law-no">23</span><span class="tag">Engagement</span></div>
+        <h3 class="law-name">Peak-End Rule</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="An emotional curve over time with the peak and the end marked."><line class="sm dash" x1="16" y1="70" x2="224" y2="70"/><path class="s w2" d="M16 74 C 34 66, 46 88, 64 84 S 98 22, 116 24 S 140 98, 160 90 S 196 50, 218 44"/><circle class="fa" cx="116" cy="24" r="6"/><circle class="fa" cx="218" cy="44" r="6"/><line class="s" x1="16" y1="106" x2="224" y2="106"/><text class="ta tb tc" x="116" y="12">Peak</text><text class="ta tb te" x="224" y="30">End</text><text class="tm te" x="224" y="124">Time</text><text class="tm" x="16" y="124">Judged by two moments</text></svg></div>
+        <p class="law-def">People judge an experience by how it felt at its most intense point and at its end.</p>
+        <p class="law-tip"><strong>In UI:</strong> Design the best moment and the last screen with care, for example a clear, warm success state.</p>
+      </article>
+      <article class="law" id="law-postel" data-cat="system">
+        <div class="law-meta"><span class="law-no">24</span><span class="tag">System design</span></div>
+        <h3 class="law-name">Postel&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Three phone numbers in different formats flow into one node and come out as a single normalized format."><rect class="sm fs" x="10" y="14" width="96" height="20" rx="10"/><text class="mono sm9 tc" x="58" y="27.5">(415) 555-0132</text><path class="sm" d="M106 24 C 118 24, 120 58, 130 58"/><rect class="sm fs" x="10" y="48" width="96" height="20" rx="10"/><text class="mono sm9 tc" x="58" y="61.5">415.555.0132</text><path class="sm" d="M106 58 C 118 58, 120 58, 130 58"/><rect class="sm fs" x="10" y="82" width="96" height="20" rx="10"/><text class="mono sm9 tc" x="58" y="95.5">4155550132</text><path class="sm" d="M106 92 C 118 92, 120 58, 130 58"/><circle class="fa" cx="134" cy="58" r="5"/><line class="sa w2" x1="140" y1="58" x2="152" y2="58"/><polyline class="sa w2" points="147.7,60.5 152,58 147.7,55.5"/><rect class="sa fas" x="156" y="48" width="76" height="20" rx="10"/><text class="mono sm9 ta tb tc" x="194" y="61.5">415-555-0132</text><text class="tm tc" x="58" y="124">Accept many formats</text><text class="ta tb tc" x="194" y="124">Send one</text></svg></div>
+        <p class="law-def">Be liberal in what you accept and conservative in what you send.</p>
+        <p class="law-tip"><strong>In UI:</strong> Accept phone numbers, dates and names in many formats, then normalize and show one clean format back.</p>
+      </article>
+      <article class="law" id="law-attention" data-cat="memory">
+        <div class="law-meta"><span class="law-no">25</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Selective Attention</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A page wireframe with hatched ad banners being ignored while the main content is highlighted as the focus."><defs><pattern id="sa-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" style="stroke:var(--d-mute);stroke-width:1.5"/></pattern></defs><rect class="s fs" x="14" y="8" width="212" height="112" rx="6"/><line class="sm" x1="14" y1="20" x2="226" y2="20"/><rect class="sm" x="22" y="27" width="196" height="18" rx="2" fill="url(#sa-hatch)"/><rect class="sm" x="166" y="52" width="52" height="60" rx="2" fill="url(#sa-hatch)"/><rect class="fs" x="110" y="30" width="20" height="12" rx="2"/><text class="tm tc" x="120" y="39.5">Ad</text><rect class="fs" x="182" y="76" width="20" height="12" rx="2"/><text class="tm tc" x="192" y="85.5">Ad</text><rect class="sa w2 dash fas" x="22" y="52" width="136" height="60" rx="6"/><line class="s w3" x1="32" y1="64" x2="104" y2="64"/><line class="s" x1="32" y1="76" x2="144" y2="76"/><line class="s" x1="32" y1="85" x2="136" y2="85"/><line class="s" x1="32" y1="94" x2="148" y2="94"/><line class="s" x1="32" y1="103" x2="120" y2="103"/></svg></div>
+        <p class="law-def">People focus on the stimuli related to their goal and tune out the rest.</p>
+        <p class="law-tip"><strong>In UI:</strong> Do not style important notices like ads; banner-shaped content is often ignored entirely.</p>
+      </article>
+      <article class="law" id="law-serial" data-cat="memory">
+        <div class="law-meta"><span class="law-no">26</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Serial Position Effect</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A U-shaped bar chart of recall across nine items, with the first two and last two highlighted."><path class="s" d="M24 12 V104 H226"/><rect class="fa" x="34" y="30.1" width="13" height="73.9" rx="2"/><rect class="fa" x="55" y="43.5" width="13" height="60.5" rx="2"/><rect class="fm" x="76" y="57.8" width="13" height="46.2" rx="2"/><rect class="fm" x="97" y="67.0" width="13" height="37.0" rx="2"/><rect class="fm" x="118" y="70.4" width="13" height="33.6" rx="2"/><rect class="fm" x="139" y="67.9" width="13" height="36.1" rx="2"/><rect class="fm" x="160" y="60.3" width="13" height="43.7" rx="2"/><rect class="fa" x="181" y="43.5" width="13" height="60.5" rx="2"/><rect class="fa" x="202" y="26.7" width="13" height="77.3" rx="2"/><text class="tm" x="30" y="18">Recall</text><text class="ta tb" x="34" y="122">First items</text><text class="ta tb te" x="226" y="122">Last items</text></svg></div>
+        <p class="law-def">People best remember the first and last items in a series.</p>
+        <p class="law-tip"><strong>In UI:</strong> Put the most important navigation items at the start and end of a list or tab bar.</p>
+      </article>
+      <article class="law" id="law-tesler" data-cat="system">
+        <div class="law-meta"><span class="law-no">27</span><span class="tag">System design</span></div>
+        <h3 class="law-name">Tesler&#x27;s Law</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Complexity blocks moved from the user&#x27;s stack to the system&#x27;s stack; the total stays the same."><rect class="fm" x="36" y="92" width="52" height="12" rx="2"/><rect class="fm" x="152" y="92" width="52" height="12" rx="2"/><rect class="fm" x="36" y="76" width="52" height="12" rx="2"/><rect class="fm" x="152" y="76" width="52" height="12" rx="2"/><rect class="sm dash" x="36" y="60" width="52" height="12" rx="2"/><rect class="fa" x="152" y="60" width="52" height="12" rx="2"/><rect class="sm dash" x="36" y="44" width="52" height="12" rx="2"/><rect class="fa" x="152" y="44" width="52" height="12" rx="2"/><rect class="sm dash" x="36" y="28" width="52" height="12" rx="2"/><rect class="fa" x="152" y="28" width="52" height="12" rx="2"/><line class="s" x1="28" y1="106" x2="96" y2="106"/><line class="s" x1="144" y1="106" x2="212" y2="106"/><path class="sa w2" d="M94 36 C 112 18, 128 18, 144 36"/><polyline class="sa w2" points="138.4,33.9 144,36 143.0,30.1"/><text class="tb tc" x="62" y="124">User</text><text class="ta tb tc" x="178" y="124">System</text><text class="ta tc" x="120" y="56">Moved</text></svg></div>
+        <p class="law-def">Every system has a certain amount of complexity that cannot be removed, only moved.</p>
+        <p class="law-tip"><strong>In UI:</strong> Absorb the complexity in the product, such as inferring tax or location, instead of asking the user.</p>
+      </article>
+      <article class="law" id="law-restorff" data-cat="perception">
+        <div class="law-meta"><span class="law-no">28</span><span class="tag">Perception</span></div>
+        <h3 class="law-name">Von Restorff Effect</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A row of seven grey squares with one coloured square that stands out."><rect class="fm" x="19" y="40" width="22" height="22" rx="5"/><rect class="fm" x="49" y="40" width="22" height="22" rx="5"/><rect class="fm" x="79" y="40" width="22" height="22" rx="5"/><rect class="fm" x="109" y="40" width="22" height="22" rx="5"/><rect class="fa" x="139" y="40" width="22" height="22" rx="5"/><rect class="fm" x="169" y="40" width="22" height="22" rx="5"/><rect class="fm" x="199" y="40" width="22" height="22" rx="5"/><rect class="sa w2" x="135" y="36" width="30" height="30" rx="8"/><line class="sa" x1="150" y1="70" x2="150" y2="94"/><text class="ta tb tc" x="150" y="110">The odd one out is remembered</text></svg></div>
+        <p class="law-def">When several similar objects are present, the one that differs is most likely to be remembered.</p>
+        <p class="law-tip"><strong>In UI:</strong> Make only one thing stand out per view, usually the primary action, and never by colour alone.</p>
+      </article>
+      <article class="law" id="law-working" data-cat="memory">
+        <div class="law-meta"><span class="law-no">29</span><span class="tag">Memory &amp; cognition</span></div>
+        <h3 class="law-name">Working Memory</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="Four memory slots each holding a shape; a new item enters on the left and the oldest drops out on the right."><g transform="translate(0 8)"><rect class="s fs" x="46" y="44" width="34" height="34" rx="6"/><rect class="s fs" x="88" y="44" width="34" height="34" rx="6"/><rect class="s fs" x="130" y="44" width="34" height="34" rx="6"/><rect class="s fs" x="172" y="44" width="34" height="34" rx="6"/><circle class="s" cx="63" cy="61" r="8"/><rect class="s" x="97" y="53" width="16" height="16" rx="1"/><polygon class="s" points="139,69 147,53 155,69"/><path class="s" d="M189 53 V69 M181 61 H197"/><path class="fa" d="M22 52 L31 61 L22 70 L13 61 Z"/><line class="sa w2" x1="32" y1="61" x2="42" y2="61"/><polyline class="sa w2" points="37.7,63.5 42,61 37.7,58.5"/><line class="sm" x1="214" y1="61" x2="222" y2="61"/><polyline class="sm" points="217.7,63.5 222,61 217.7,58.5"/><circle class="sm dash" cx="232" cy="61" r="6"/><text class="tc" x="126" y="30">About four slots</text><text class="tm tc" x="126" y="102">New info pushes old out</text></g></svg></div>
+        <p class="law-def">A small, short-term system that holds and handles the information needed to complete a task.</p>
+        <p class="law-tip"><strong>In UI:</strong> Keep key details visible across steps, such as the selected plan in a checkout summary.</p>
+      </article>
+      <article class="law" id="law-zeigarnik" data-cat="engagement">
+        <div class="law-meta"><span class="law-no">30</span><span class="tag">Engagement</span></div>
+        <h3 class="law-name">Zeigarnik Effect</h3>
+        <div class="plate"><svg class="dg" viewBox="0 0 240 132" role="img" aria-label="A checklist with three items done and two open, beside a ring showing 3 of 5 complete."><rect class="fm" x="18" y="16" width="12" height="12" rx="3"/><polyline class="chk" points="21,22 23.5,24.5 27.5,19.5"/><line class="sm" x1="40" y1="22" x2="100" y2="22"/><rect class="fm" x="18" y="36" width="12" height="12" rx="3"/><polyline class="chk" points="21,42 23.5,44.5 27.5,39.5"/><line class="sm" x1="40" y1="42" x2="92" y2="42"/><rect class="fm" x="18" y="56" width="12" height="12" rx="3"/><polyline class="chk" points="21,62 23.5,64.5 27.5,59.5"/><line class="sm" x1="40" y1="62" x2="84" y2="62"/><rect class="sa w2 fs" x="18" y="76" width="12" height="12" rx="3"/><line class="s w3" x1="40" y1="82" x2="112" y2="82"/><rect class="sa w2 fs" x="18" y="96" width="12" height="12" rx="3"/><line class="s w3" x1="40" y1="102" x2="98" y2="102"/><circle class="smsoft" cx="182" cy="56" r="26"/><circle class="sa w6" cx="182" cy="56" r="26" stroke-dasharray="98.0 163.4" transform="rotate(-90 182 56)"/><text class="tb tc" x="182" y="61">3 of 5</text><text class="ta tb tc" x="182" y="104">Open loops nag</text></svg></div>
+        <p class="law-def">People remember unfinished or interrupted tasks better than completed ones.</p>
+        <p class="law-tip"><strong>In UI:</strong> Show what is left to do with checklists and progress, and let people pick up exactly where they stopped.</p>
+      </article>
+    </div>
+    <div class="empty" id="empty" hidden>
+      <svg viewBox="0 0 160 80" aria-hidden="true" class="dg" style="aspect-ratio:2/1">
+        <rect class="sm fs" x="10" y="14" width="44" height="52" rx="6"/>
+        <rect class="sm fs" x="58" y="14" width="44" height="52" rx="6"/>
+        <rect class="sm fs dash" x="106" y="14" width="44" height="52" rx="6"/>
+        <circle class="sa w25" cx="128" cy="38" r="9"/><line class="sa w25" x1="135" y1="45" x2="142" y2="52"/>
+      </svg>
+      <h2>No laws match</h2>
+      <p id="empty-msg">Nothing matches that search in this category. Try a broader word, or clear the filters to see all 30 laws.</p>
+      <button type="button" class="btn" id="reset">
+        <svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg>Clear filters
+      </button>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Based on <a href="https://lawsofux.com/" rel="noopener">Laws of UX</a> by Jon Yablonski. Definitions are paraphrased; read the original for sources and further reading.</p>
+    <p>Diagrams use one ink, one grey and one accent so they adapt to light and dark themes.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  /* Theme toggle */
+  var root = document.documentElement, btn = document.getElementById('theme-toggle');
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function current() { return root.dataset.theme || (mq.matches ? 'dark' : 'light'); }
+  function sync() { btn.setAttribute('aria-label', current() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  btn.addEventListener('click', function () { root.dataset.theme = current() === 'dark' ? 'light' : 'dark'; sync(); });
+  mq.addEventListener('change', sync); sync();
+
+  /* Filtering */
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.law'));
+  var chips = Array.prototype.slice.call(document.querySelectorAll('.chip'));
+  var input = document.getElementById('q'), clearBtn = document.getElementById('q-clear');
+  var count = document.getElementById('result-count'), empty = document.getElementById('empty');
+  var resetInline = document.getElementById('reset-inline');
+  var total = cards.length, cat = 'all';
+  var valid = chips.map(function (c) { return c.dataset.cat; });
+
+  function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, '').replace(/\s+/g, ' ').trim(); }
+  cards.forEach(function (c) {
+    c._text = norm(c.querySelector('.law-name').textContent + ' ' + c.querySelector('.law-def').textContent);
+  });
+
+  function apply(fromHash) {
+    var q = norm(input.value), shown = 0;
+    cards.forEach(function (c) {
+      var ok = (cat === 'all' || c.dataset.cat === cat) && (!q || c._text.indexOf(q) !== -1);
+      c.hidden = !ok; if (ok) shown++;
+    });
+    chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c.dataset.cat === cat)); });
+    clearBtn.hidden = !input.value;
+    resetInline.hidden = (cat === 'all' && !input.value) || shown === 0;
+    empty.hidden = shown !== 0;
+    count.innerHTML = shown === total ? 'Showing all <strong>' + total + '</strong> laws'
+      : 'Showing <strong>' + shown + '</strong> of ' + total + ' laws';
+    if (!fromHash) {
+      var h = cat === 'all' ? '' : '#' + cat;
+      if (location.hash !== h) history.replaceState(null, '', h || location.pathname + location.search);
+    }
+  }
+  function fromHash() {
+    var h = location.hash.slice(1);
+    cat = valid.indexOf(h) !== -1 ? h : 'all';
+    apply(true);
+  }
+  function reset() { input.value = ''; cat = 'all'; apply(); input.focus(); }
+
+  chips.forEach(function (c) { c.addEventListener('click', function () { cat = c.dataset.cat; apply(); }); });
+  input.addEventListener('input', function () { apply(); });
+  input.addEventListener('keydown', function (e) { if (e.key === 'Escape' && input.value) { input.value = ''; apply(); } });
+  clearBtn.addEventListener('click', function () { input.value = ''; apply(); input.focus(); });
+  document.getElementById('reset').addEventListener('click', reset);
+  resetInline.addEventListener('click', reset);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement !== input && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); input.focus(); }
+  });
+  window.addEventListener('hashchange', fromHash);
+  fromHash();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+  "name": "modern-ui-ux-skills",
+  "owner": { "name": "Modern UI/UX Skills" },
+  "metadata": { "description": "Modern UI/UX design skills for Claude Code (2026/2027)", "version": "1.0.0" },
+  "plugins": [
+    {
+      "name": "modern-ui-ux",
+      "source": "./",
+      "description": "Design process, Laws of UX, WCAG 2.2, AI/agent UX patterns, 2026-2027 trends, tokens and HTML reference designs.",
+      "version": "1.0.0",
+      "category": "design"
+    }
+  ]
+}

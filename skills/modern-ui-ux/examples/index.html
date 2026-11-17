@@ -1,0 +1,469 @@
+<!doctype html>
+<!--
+PURPOSE: Gallery landing for the modern-ui-ux reference designs. Each card links to a
+  standalone, self-contained example and lists the laws/principles it demonstrates.
+LAWS & PRINCIPLES DEMONSTRATED:
+  - Law of Similarity: every card shares one structure (thumbnail, title, summary, laws), so they read as one set.
+  - Law of Common Region: each example is enclosed in a single bordered card; the whole card is one link target (Fitts's Law).
+  - Hick's Law / Chunking: a single filter row with 4 options groups 9 examples instead of a long undifferentiated list.
+  - Jakob's Law: conventional header (name top-left, theme toggle top-right), underlined text links in the footer.
+  - Aesthetic-Usability Effect: restrained neutral palette, generous whitespace, one accent colour.
+PATTERNS TO COPY:
+  - Card-as-link with a real <a> wrapping the title and a ::after overlay to enlarge the hit area (keeps text selectable elsewhere).
+  - Images with width/height + aspect-ratio + loading="lazy" + meaningful alt (no layout shift).
+  - Filter chips as aria-pressed toggle buttons with an aria-live result count.
+  - Theme toggle: data-theme on <html>, ?theme=dark|light query param, prefers-color-scheme default.
+  - auto-fill grid with minmax(min(100%, 22rem), 1fr) so it never overflows at 320px.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reference designs - modern UI/UX</title>
+<meta name="description" content="Production-quality reference UI designs that demonstrate the Laws of UX, WCAG 2.2 AA and 2026 interface patterns.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pin native controls (checkboxes, scrollbars, form fields) to the manually chosen theme. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ---------- Page ---------- */
+:root { --hue: 250; }
+body { min-height: 100dvh; display: flex; flex-direction: column; }
+.wrap { width: min(100% - 2 * var(--gutter), 80rem); margin-inline: auto; }
+
+.skip { position: absolute; left: var(--s-4); top: -100px; z-index: var(--z-modal); background: var(--surface); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); box-shadow: var(--shadow-3); color: var(--text); }
+.skip:focus { top: var(--s-4); }
+
+.site-header { border-bottom: 1px solid var(--border); background: var(--surface); }
+.site-header .wrap { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); font: 600 var(--step-0)/1 var(--font-display); color: var(--text); text-decoration: none; min-height: var(--tap-min); letter-spacing: -0.01em; }
+.brand-mark { width: 28px; height: 28px; border-radius: var(--r-sm); background: var(--primary); color: var(--on-primary); display: grid; place-items: center; }
+
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap-min); height: var(--tap-min); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.icon-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.icon-btn:active { transform: scale(0.96); }
+.icon-btn svg { width: 20px; height: 20px; }
+.icon-sun { display: none; }
+:root[data-theme="dark"] .icon-sun { display: block; }
+:root[data-theme="dark"] .icon-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .icon-sun { display: block; }
+  :root:not([data-theme="light"]) .icon-moon { display: none; }
+}
+
+.hero { padding-block: var(--section) var(--s-12); }
+.eyebrow { font: 500 var(--step--1)/1.4 var(--font-mono); color: var(--text-2); margin: 0 0 var(--s-4); }
+.hero h1 { font: 650 var(--step-5)/1.02 var(--font-display); letter-spacing: -0.035em; max-width: 18ch; }
+.hero p { color: var(--text-2); font-size: var(--step-1); line-height: var(--leading-snug); max-width: 56ch; margin: var(--s-6) 0 0; }
+.hero-meta { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-6); margin: var(--s-8) 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--step--1); }
+.hero-meta li { display: inline-flex; align-items: center; gap: var(--s-2); }
+.hero-meta svg { width: 16px; height: 16px; color: var(--primary); }
+
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); margin-bottom: var(--s-6); }
+.filters-label { font-weight: 600; margin-right: var(--s-2); }
+.chip { min-height: var(--tap-min); padding: 0 var(--s-4); border-radius: var(--r-full); border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); cursor: pointer; font-size: var(--step--1); font-weight: 500; transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.chip:hover { background: var(--surface-2); }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.count { margin-left: auto; color: var(--text-2); font-size: var(--step--1); }
+
+.grid { list-style: none; margin: 0; padding: 0 0 var(--section); display: grid; gap: var(--s-6); grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); }
+.card { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; box-shadow: var(--shadow-1); transition: box-shadow var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.card:hover { box-shadow: var(--shadow-3); border-color: var(--border-strong); transform: translateY(-2px); }
+.card:focus-within { outline: 2px solid var(--primary); outline-offset: 3px; }
+.card:focus-within a:focus-visible { outline: none; }
+.thumb { aspect-ratio: 1440 / 1000; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top left; }
+.card-body { display: flex; flex-direction: column; gap: var(--s-3); padding: var(--s-5) var(--s-5) var(--s-6); flex: 1; }
+.card h2 { font: 600 var(--step-1)/1.25 var(--font-display); letter-spacing: -0.015em; }
+.card h2 a { color: var(--text); text-decoration: none; }
+.card h2 a::after { content: ""; position: absolute; inset: 0; }
+.card p { margin: 0; color: var(--text-2); font-size: var(--step--1); line-height: 1.55; }
+.file { font: 400 0.8125rem/1 var(--font-mono); color: var(--text-2); display: inline-flex; align-items: center; gap: var(--s-2); }
+.file svg { width: 14px; height: 14px; }
+.laws { list-style: none; margin: auto 0 0; padding: var(--s-2) 0 0; display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.laws li { font-size: 0.8125rem; line-height: 1; padding: 6px 10px; border-radius: var(--r-full); background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); }
+.go { width: 20px; height: 20px; color: var(--text-2); flex: none; transition: transform var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out); }
+.card:hover .go { transform: translateX(3px); color: var(--primary); }
+.card[hidden] { display: none; }
+
+.empty { text-align: center; padding: var(--s-16) var(--s-4); border: 1px dashed var(--border-strong); border-radius: var(--r-lg); color: var(--text-2); margin-bottom: var(--section); }
+.empty svg { width: 32px; height: 32px; margin: 0 auto var(--s-3); }
+
+.site-footer { margin-top: auto; border-top: 1px solid var(--border); padding-block: var(--s-8); color: var(--text-2); font-size: var(--step--1); }
+.site-footer .wrap { display: flex; flex-wrap: wrap; gap: var(--s-4); justify-content: space-between; }
+.site-footer a { color: var(--text); text-underline-offset: 3px; }
+.site-footer a:hover { color: var(--primary); }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m10 13-2 2 2 2M14 17l2-2-2-2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7Z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></symbol>
+  <symbol id="i-search-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M8.5 8.5l5 5M13.5 8.5l-5 5"/></symbol>
+</svg>
+
+<a class="skip" href="#main">Skip to examples</a>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Reference designs home">
+      <span class="brand-mark" aria-hidden="true"><svg width="16" height="16"><use href="#i-layers"/></svg></span>
+      Reference designs
+    </a>
+    <button class="icon-btn" id="theme-toggle" type="button" aria-label="Switch to dark theme">
+      <svg class="icon-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="icon-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+  <section class="hero wrap" aria-labelledby="hero-title">
+    <p class="eyebrow">modern-ui-ux / examples</p>
+    <h1 id="hero-title">Nine reference designs, built to be copied</h1>
+    <p>Each page is a single self-contained HTML file on the shared token set. Open one, read the comment at the top for the laws it demonstrates, then lift the patterns you need.</p>
+    <ul class="hero-meta">
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg>WCAG 2.2 AA contrast and focus</li>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg>Light and dark themes</li>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg>320 to 1920px, no horizontal scroll</li>
+      <li><svg aria-hidden="true"><use href="#i-check"/></svg>Reduced motion respected</li>
+    </ul>
+  </section>
+
+  <section class="wrap" aria-labelledby="gallery-title">
+    <h2 id="gallery-title" class="visually-hidden">Examples</h2>
+    <div class="filters" role="group" aria-label="Filter examples by type">
+      <span class="filters-label" aria-hidden="true">Show</span>
+      <button class="chip" type="button" data-filter="all" aria-pressed="true">All</button>
+      <button class="chip" type="button" data-filter="app" aria-pressed="false">Product UI</button>
+      <button class="chip" type="button" data-filter="marketing" aria-pressed="false">Marketing</button>
+      <button class="chip" type="button" data-filter="system" aria-pressed="false">Design system</button>
+      <button class="chip" type="button" data-filter="learn" aria-pressed="false">Learning</button>
+      <p class="count" id="count" aria-live="polite">Showing 9 of 9</p>
+    </div>
+
+    <ul class="grid" id="grid">
+      <li class="card" data-tags="app">
+        <div class="thumb"><img src="../images/saas-dashboard.png" width="1440" height="1000" loading="lazy" alt="Analytics dashboard with a collapsible sidebar, four KPI cards, an area chart and a sortable invoices table."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="saas-dashboard.html">SaaS analytics dashboard</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Calm utilitarian app shell: KPIs with tabular numbers, an accessible SVG chart, a table with sort, selection and bulk actions, plus loading and empty states.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>saas-dashboard.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Pareto principle</li><li>Doherty threshold</li><li>Common region</li><li>Jakob's law</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="marketing">
+        <div class="thumb"><img src="../images/landing-page.png" width="1440" height="1000" loading="lazy" alt="Editorial landing page with an oversized serif headline, one primary call to action and a row of customer wordmarks."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="landing-page.html">Editorial landing page</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Type-first marketing page with a bento feature grid, testimonial, three-tier pricing, FAQ and a scroll reveal guarded by feature and motion queries.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>landing-page.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Von Restorff effect</li><li>Hick's law</li><li>Serial position</li><li>Aesthetic-usability</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="app">
+        <div class="thumb"><img src="../images/forms-and-validation.png" width="1440" height="1000" loading="lazy" alt="Multi-step checkout form with a progress stepper, labelled fields, a password requirement checklist and an order summary."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="forms-and-validation.html">Forms and validation</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Multi-step checkout with blur validation, an error summary, show-password, passkeys, flexible phone and card input, and loading and success states.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>forms-and-validation.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Goal-gradient effect</li><li>Postel's law</li><li>Tesler's law</li><li>Chunking</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="app">
+        <div class="thumb"><img src="../images/ai-agent-workspace.png" width="1440" height="1000" loading="lazy" alt="AI agent workspace showing a conversation, a plan preview card with Proceed, Edit plan and Do it myself, and an activity log with Undo buttons."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="ai-agent-workspace.html">AI agent workspace</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Intent preview, a four-level autonomy control, streamed replies with citations, an activity log with an undo window, confidence signals and a Stop button.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>ai-agent-workspace.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Visibility of status</li><li>User control</li><li>Doherty threshold</li><li>Mental model</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="app">
+        <div class="thumb"><img src="../images/mobile-app.png" width="1440" height="1000" loading="lazy" alt="Three phone screens of a warm consumer app: a home screen with a bottom tab bar, a list with a revealed swipe action, and an open bottom sheet."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="mobile-app.html">Mobile app screens</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Warm consumer app: bottom tab bar, thumb-zone primary action, a bottom sheet, swipe actions with a visible menu alternative and safe-area padding.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>mobile-app.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Fitts's law</li><li>Jakob's law</li><li>Hick's law</li><li>Thumb zone</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="system">
+        <div class="thumb"><img src="../images/components-showcase.png" width="1440" height="1000" loading="lazy" alt="Design system sheet with colour swatches labelled with contrast ratios, a type scale and buttons shown in every state."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="components-showcase.html">Components showcase</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Tokens with live contrast ratios, type, spacing, radii and shadows, then every core component in every state, including a native dialog and an Undo toast.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>components-showcase.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Law of similarity</li><li>Consistency</li><li>Feedback</li><li>Accessibility</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="learn">
+        <div class="thumb"><img src="../images/laws-of-ux-visual.png" width="1440" height="1000" loading="lazy" alt="Grid of illustrated cards, one per Law of UX, each with a small diagram, a definition and a UI tip, with category filter chips above."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="laws-of-ux-visual.html">Laws of UX, illustrated</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>All 30 laws as diagram cards with a one-line definition and an "In UI" tip, filterable by category and searchable.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>laws-of-ux-visual.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>All 30 laws</li><li>Chunking</li><li>Hick's law</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="app">
+        <div class="thumb"><img src="../images/glass-spatial.png" width="1440" height="1000" loading="lazy" alt="Glass-style media player and control center floating over a soft gradient background, with opaque reading zones behind text."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="glass-spatial.html">Glass and spatial UI</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Liquid-glass player done safely: opaque reading zones, layered depth, and fallbacks for no backdrop-filter, reduced transparency and more contrast.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>glass-spatial.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Aesthetic-usability</li><li>Selective attention</li><li>Prägnanz</li></ul>
+        </div>
+      </li>
+      <li class="card" data-tags="learn">
+        <div class="thumb"><img src="../images/do-dont.png" width="1440" height="1000" loading="lazy" alt="Side-by-side Don't and Do panels comparing live interface snippets, each labelled with the principle it illustrates."></div>
+        <div class="card-body">
+          <div class="card-head"><h2><a href="do-dont.html">Don't and do</a></h2><svg class="go" aria-hidden="true"><use href="#i-arrow"/></svg></div>
+          <p>Fourteen live before-and-after pairs: labels, button hierarchy, contrast, icons, alignment, undo, skeletons, errors, status, spacing, verbs, tap targets, disabled states and progressive disclosure.</p>
+          <span class="file"><svg aria-hidden="true"><use href="#i-file"/></svg>do-dont.html</span>
+          <ul class="laws" aria-label="Laws demonstrated"><li>Von Restorff effect</li><li>Proximity</li><li>Fitts's law</li><li>Error prevention</li></ul>
+        </div>
+      </li>
+    </ul>
+    <div class="empty" id="empty" hidden>
+      <svg aria-hidden="true"><use href="#i-search-x"/></svg>
+      <p>No examples in this group yet.</p>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>Part of the modern-ui-ux skill. Tokens live in <code>assets/tokens.css</code>.</p>
+    <p>Laws of UX by Jon Yablonski at <a href="https://lawsofux.com">lawsofux.com</a>.</p>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var btn = document.getElementById('theme-toggle');
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+  function current() { return root.dataset.theme || (mq.matches ? 'dark' : 'light'); }
+  function sync() { btn.setAttribute('aria-label', current() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  btn.addEventListener('click', function () { root.dataset.theme = current() === 'dark' ? 'light' : 'dark'; sync(); });
+  mq.addEventListener('change', sync); sync();
+
+  var chips = document.querySelectorAll('.chip');
+  var cards = document.querySelectorAll('.card');
+  var count = document.getElementById('count');
+  var empty = document.getElementById('empty');
+  chips.forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var f = chip.dataset.filter, shown = 0;
+      chips.forEach(function (c) { c.setAttribute('aria-pressed', String(c === chip)); });
+      cards.forEach(function (card) {
+        var match = f === 'all' || card.dataset.tags.split(' ').indexOf(f) > -1;
+        card.hidden = !match; if (match) shown++;
+      });
+      count.textContent = 'Showing ' + shown + ' of ' + cards.length;
+      empty.hidden = shown > 0;
+    });
+  });
+})();
+</script>
+</body>
+</html>

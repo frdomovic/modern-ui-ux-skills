@@ -1,0 +1,7 @@
+{
+  "name": "modern-ui-ux",
+  "version": "1.0.0",
+  "description": "Modern UI/UX skills for 2026/2027: Laws of UX, core UX principles, WCAG 2.2, agentic-AI UX patterns, visual trends, tokens and HTML reference designs. Claude uses it for any design or front-end UI work.",
+  "keywords": ["ui", "ux", "design", "accessibility", "design-system", "laws-of-ux", "frontend"],
+  "license": "MIT"
+}

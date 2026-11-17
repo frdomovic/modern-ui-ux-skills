@@ -1,0 +1,191 @@
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --control-border: oklch(62% 0.016 var(--hue)); /* inputs/checkboxes: >= 3:1 (WCAG 1.4.11) */
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg/--surface; use --text-2 on --surface-2 */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --control-border: oklch(58% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --control-border: oklch(58% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

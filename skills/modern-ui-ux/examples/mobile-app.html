@@ -1,0 +1,1096 @@
+<!doctype html>
+<!--
+PURPOSE: Reference mobile app screens for a fictional habit tracker ("Hearth"). Three 390x844 phone
+  frames: Home, Habits list with swipe actions, and a bottom sheet. Warm, soft and friendly but
+  grown-up. Everything is interactive: habit check-offs, swipe or menu actions with undo, and a
+  real bottom sheet opened from the Home screen's thumb-zone button.
+LAWS & PRINCIPLES DEMONSTRATED:
+  - Fitts's Law: the primary action is a full-width 56px button right above the tab bar; tab items and row checks are 44px+.
+  - Thumb zone (Hoober): primary action, tabs and sheet confirm button live in the bottom third, easy one-handed reach.
+  - Jakob's Law: bottom tab bar, swipe-left row actions and grabber sheets work like the mail and settings apps people already use.
+  - Hick's Law: 4 tabs, 4 suggested habits in the sheet, 3 swipe actions; nothing more.
+  - Goal-Gradient Effect: progress ring "4 of 6" and the 12-day streak on Home.
+  - Accessibility over gestures (WCAG 2.5.1 / 2.5.7): every swipe action is also in a visible "More actions" menu.
+  - Error recovery: delete shows an Undo toast instead of an "Are you sure?" dialog.
+PATTERNS TO COPY:
+  - Safe areas: padding uses env(safe-area-inset-*) with fallbacks; viewport-fit=cover in the meta viewport.
+  - Tab bar: <nav> with <a aria-current="page">, icon + label, 56px tall plus the bottom inset.
+  - Swipe row: content layer over an action layer; actions are inert until revealed; touch-action: pan-y keeps vertical scroll.
+  - Bottom sheet: <dialog> with grabber, title, close button, scrim, primary action pinned at the bottom; background made inert; Esc and scrim close it; focus returns to the opener.
+  - Phone frames follow the page theme because they use the same semantic tokens.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hearth - mobile app screens</title>
+<meta name="description" content="Reference mobile app screens: thumb-zone actions, tab bar, swipe actions with a visible alternative, and an accessible bottom sheet.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..700&family=Fraunces:opsz,wght@9..144,500..650&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ===================== Page tokens: warm consumer ===================== */
+:root {
+  --hue: 48;                                     /* warm apricot neutrals */
+  --font-serif: "Fraunces", ui-serif, Georgia, "Times New Roman", serif;
+  --primary:       oklch(52% 0.16 42);           /* terracotta, white text >= 4.5:1 */
+  --primary-hover: oklch(46% 0.15 42);
+  --primary-soft:  oklch(95% 0.035 55);
+  --hero-bg:       oklch(94% 0.045 62);
+  --hero-ring-bg:  oklch(86% 0.05 62);
+  --tile-l: 94%; --tile-c: 0.045; --tile-il: 46%; /* tile background lightness / chroma, icon lightness */
+  --ok-text:     oklch(45% 0.11 150);
+  --danger-bg:   oklch(53% 0.19 27);
+  --skip-bg:     oklch(82% 0.12 78);
+  --skip-text:   oklch(25% 0.05 70);
+  --archive-bg:  oklch(45% 0.02 60);
+  --bezel:       oklch(21% 0.008 60);
+  --bezel-edge:  oklch(38% 0.01 60);
+  --app-bg:      var(--bg);
+  --chrome-text: var(--text);                    /* status bar glyphs */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary:       oklch(76% 0.12 52);
+    --primary-hover: oklch(82% 0.10 55);
+    --on-primary:    oklch(18% 0.02 50);
+    --primary-soft:  oklch(30% 0.05 50);
+    --hero-bg:       oklch(27% 0.035 55);
+    --hero-ring-bg:  oklch(36% 0.04 55);
+    --tile-l: 31%; --tile-c: 0.05; --tile-il: 84%;
+    --ok-text:     oklch(80% 0.12 150);
+    --danger-bg:   oklch(58% 0.18 27);
+    --archive-bg:  oklch(42% 0.02 60);
+    --bezel:       oklch(12% 0.006 60);
+    --bezel-edge:  oklch(34% 0.01 60);
+  }
+}
+:root[data-theme="dark"] {
+  --primary:       oklch(76% 0.12 52);
+  --primary-hover: oklch(82% 0.10 55);
+  --on-primary:    oklch(18% 0.02 50);
+  --primary-soft:  oklch(30% 0.05 50);
+  --hero-bg:       oklch(27% 0.035 55);
+  --hero-ring-bg:  oklch(36% 0.04 55);
+  --tile-l: 31%; --tile-c: 0.05; --tile-il: 84%;
+  --ok-text:     oklch(80% 0.12 150);
+  --danger-bg:   oklch(58% 0.18 27);
+  --archive-bg:  oklch(42% 0.02 60);
+  --bezel:       oklch(12% 0.006 60);
+  --bezel-edge:  oklch(34% 0.01 60);
+}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ===================== Base ===================== */
+[hidden] { display: none !important; }
+body { min-height: 100vh; }
+.icon { width: 20px; height: 20px; flex: none; }
+.icon-16 { width: 16px; height: 16px; flex: none; }
+.icon-24 { width: 24px; height: 24px; flex: none; }
+button { cursor: pointer; }
+
+/* ===================== Page header ===================== */
+/* The page itself is safe-area aware too: on a notched phone in landscape, content stays clear of the cutout. */
+.page-header {
+  max-width: 1340px; margin: 0 auto; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-4);
+  padding: max(var(--s-8), env(safe-area-inset-top, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)) var(--s-6) max(var(--gutter), env(safe-area-inset-left, 0px));
+}
+.page-header h1 { font: 600 var(--step-3)/1.1 var(--font-serif); letter-spacing: -0.02em; }
+.page-header p { margin: var(--s-2) 0 0; color: var(--text-2); max-width: 60ch; }
+.eyebrow { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--step--1); font-weight: 600; color: var(--text-2); margin-bottom: var(--s-2); }
+.eyebrow .dot { width: 22px; height: 22px; border-radius: 7px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: var(--tap-min); height: var(--tap-min); flex: none;
+  border: 1px solid var(--border); border-radius: var(--r-full); background: var(--surface); color: var(--text);
+  transition: background var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.icon-btn:hover { background: var(--surface-2); }
+.icon-btn:active { transform: scale(0.94); }
+.theme-toggle .moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .sun { display: none; }
+  :root:not([data-theme="light"]) .theme-toggle .moon { display: block; }
+}
+
+/* ===================== Stage of devices ===================== */
+.stage {
+  max-width: 1440px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: var(--s-10) var(--s-6);
+  padding: var(--s-4) max(var(--gutter), env(safe-area-inset-right, 0px)) var(--s-16) max(var(--gutter), env(safe-area-inset-left, 0px));
+}
+.device { margin: 0; width: 412px; max-width: 100%; display: grid; gap: var(--s-5); }
+.law {
+  display: grid; gap: var(--s-2); padding: 0 var(--s-2);
+}
+.law-tags { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.law-tag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: var(--r-full); background: var(--primary-soft); color: var(--text); font-size: var(--step--1); font-weight: 600; }
+.law-tag svg { color: var(--primary); }
+.law h2 { font: 600 var(--step-1)/1.2 var(--font-display); letter-spacing: -0.015em; }
+.law p { margin: 0; color: var(--text-2); font-size: var(--step--1); line-height: 1.55; }
+.law p + p { margin-top: var(--s-1); }
+
+/* ===================== Phone frame ===================== */
+.phone {
+  position: relative; width: 412px; max-width: 100%; height: 866px; padding: 11px; border-radius: 62px;
+  background: var(--bezel);
+  box-shadow: inset 0 0 0 1.5px var(--bezel-edge), 0 2px 4px oklch(20% 0.02 50 / 0.1), 0 30px 60px -20px oklch(30% 0.05 50 / 0.35);
+}
+.screen {
+  /* Simulated insets inside the frame: 54px status bar + island on top, 34px home indicator below.
+     On a real device these come from env(safe-area-inset-*); see the <=440px block. */
+  --sat: 54px; --sab: 34px; --sal: 0px; --sar: 0px;
+  position: relative; height: 100%; border-radius: 51px; overflow: hidden; background: var(--app-bg);
+  display: flex; flex-direction: column; isolation: isolate; container-type: inline-size;
+}
+.statusbar {
+  position: absolute; inset: 0 0 auto; height: var(--sat); z-index: 30; pointer-events: none;
+  display: flex; justify-content: space-between; align-items: center; padding: 6px 30px 0 36px; color: var(--chrome-text);
+  font: 600 16px/1 var(--font-sans); font-variant-numeric: tabular-nums;
+}
+.statusbar .sys { display: flex; gap: 6px; align-items: center; }
+.island { position: absolute; top: 11px; left: 50%; translate: -50% 0; width: 124px; height: 36px; border-radius: var(--r-full); background: #000; z-index: 31; }
+.home-indicator { position: absolute; bottom: 8px; left: 50%; translate: -50% 0; width: 136px; height: 5px; border-radius: var(--r-full); background: var(--text); opacity: 0.9; z-index: 70; pointer-events: none; }
+
+/* Real-device mode: <= 440px viewport, frames become the screen itself, so use the true insets. */
+@media (max-width: 440px) {
+  .stage { padding: 0 0 var(--s-12); gap: var(--s-10); }
+  .device, .phone { width: 100%; }
+  .phone { height: auto; padding: 0; border-radius: 0; background: none; box-shadow: none; border-block: 1px solid var(--border); }
+  .screen {
+    /* env() is 0 on devices without a notch; the second argument is the fallback when the browser has no safe-area support.
+       max() keeps a comfortable minimum so content never touches the edge. */
+    --sat: max(env(safe-area-inset-top, 0px), 12px);
+    --sab: max(env(safe-area-inset-bottom, 0px), 8px);
+    --sal: env(safe-area-inset-left, 0px);
+    --sar: env(safe-area-inset-right, 0px);
+    height: 780px; border-radius: 0;
+  }
+  .statusbar, .island, .home-indicator { display: none; }
+  .law { padding: 0 var(--gutter); }
+}
+
+/* ===================== App chrome ===================== */
+.app-main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.content {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: calc(var(--sat) + var(--s-3)) calc(var(--s-5) + var(--sar)) var(--s-4) calc(var(--s-5) + var(--sal));
+}
+.content::-webkit-scrollbar { display: none; }
+.app-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-5); }
+.app-head .date { margin: 0 0 2px; color: var(--text-2); font-size: var(--step--1); font-weight: 500; }
+.app-head h2, .app-head h3 { font: 600 1.75rem/1.15 var(--font-serif); letter-spacing: -0.02em; }
+.avatar {
+  width: var(--tap-min); height: var(--tap-min); border-radius: var(--r-full); border: 0; flex: none;
+  background: oklch(80% 0.07 30); color: oklch(25% 0.04 30); font-weight: 650; font-size: 15px;
+}
+
+/* Thumb-zone primary action, sits directly above the tab bar */
+.thumb-action { padding: var(--s-3) calc(var(--s-5) + var(--sar)) var(--s-3) calc(var(--s-5) + var(--sal)); background: linear-gradient(to bottom, transparent, var(--app-bg) 40%); margin-top: calc(-1 * var(--s-6)); position: relative; z-index: 2; }
+.btn-primary {
+  display: flex; align-items: center; justify-content: center; gap: var(--s-2); width: 100%; min-height: 56px; border: 0;
+  border-radius: var(--r-xl); background: var(--primary); color: var(--on-primary); font-weight: 650; font-size: 17px;
+  box-shadow: 0 6px 16px -6px oklch(45% 0.15 42 / 0.55);
+  transition: background var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.btn-primary:hover { background: var(--primary-hover); }
+.btn-primary:active { transform: scale(0.98); }
+
+.tabbar {
+  display: flex; border-top: 1px solid var(--border); background: color-mix(in oklch, var(--surface) 92%, transparent);
+  backdrop-filter: blur(12px); padding: 0 var(--sar) var(--sab) var(--sal); position: relative; z-index: 3;
+}
+.tabbar a {
+  flex: 1; min-width: 0; min-height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  color: var(--text-2); text-decoration: none; font-size: 12px; font-weight: 550; border-radius: var(--r-md);
+}
+.tabbar a:hover { color: var(--text); }
+.tabbar a[aria-current="page"] { color: var(--primary); font-weight: 650; }
+.tabbar a:focus-visible { outline-offset: -4px; }
+.tabbar .pip { display: block; width: 4px; height: 4px; border-radius: 50%; background: currentColor; opacity: 0; }
+
+/* ===================== Screen 1: Home ===================== */
+.hero {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: center;
+  padding: var(--s-5); border-radius: var(--r-2xl); background: var(--hero-bg); margin-bottom: var(--s-6);
+}
+.ring { position: relative; width: 96px; height: 96px; }
+.ring svg { width: 96px; height: 96px; transform: rotate(-90deg); }
+.ring .track { stroke: var(--hero-ring-bg); }
+.ring .value { stroke: var(--primary); transition: stroke-dashoffset var(--dur-4) var(--ease-out); }
+.ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1; }
+.ring-label b { font: 600 1.75rem/1 var(--font-serif); font-variant-numeric: tabular-nums; }
+.ring-label span { font-size: 12px; color: var(--text-2); margin-top: 2px; }
+.hero h3 { font: 600 1.125rem/1.25 var(--font-display); letter-spacing: -0.01em; }
+.hero p { margin: var(--s-1) 0 var(--s-3); font-size: var(--step--1); color: var(--text-2); }
+.streak { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 8px; border-radius: var(--r-full); background: var(--surface); font-size: var(--step--1); font-weight: 600; }
+.streak svg { color: var(--primary); }
+
+.list-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--s-2); }
+.list-head h3, .list-head h4 { font: 600 1.0625rem/1.2 var(--font-display); letter-spacing: -0.01em; }
+.text-btn { background: none; border: 0; color: var(--primary); font-weight: 600; font-size: var(--step--1); min-height: var(--tap-min); padding: 0 var(--s-2); border-radius: var(--r-md); }
+.text-btn:hover { background: var(--primary-soft); }
+
+.habits { list-style: none; margin: 0; padding: 0; background: var(--surface); border-radius: var(--r-xl); border: 1px solid var(--border); }
+.habit { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); min-height: 68px; }
+.habit + .habit { border-top: 1px solid var(--border); }
+.tile { width: 40px; height: 40px; flex: none; border-radius: 13px; display: grid; place-items: center;
+  background: oklch(var(--tile-l) var(--tile-c) var(--th)); color: oklch(var(--tile-il) 0.12 var(--th)); }
+.habit-text { flex: 1; min-width: 0; }
+.habit-name { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit-meta { display: block; font-size: var(--step--1); color: var(--text-2); font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.habit-meta.done { color: var(--ok-text); }
+.check-btn {
+  width: var(--tap-min); height: var(--tap-min); flex: none; border-radius: var(--r-full); border: 0; background: none; display: grid; place-items: center;
+}
+.check-btn .ring-ui { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--n-500); display: grid; place-items: center; color: transparent;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring); }
+.check-btn:hover .ring-ui { border-color: var(--primary); }
+.check-btn[aria-pressed="true"] .ring-ui { background: var(--primary); border-color: var(--primary); color: var(--on-primary); transform: scale(1.04); }
+.check-btn:focus-visible { outline-offset: 0; border-radius: 50%; }
+.mini-progress { display: block; height: 4px; border-radius: 4px; background: var(--surface-2); margin-top: 6px; overflow: hidden; max-width: 140px; }
+.mini-progress i { display: block; height: 100%; background: oklch(60% 0.12 var(--th)); border-radius: inherit; transition: width var(--dur-3) var(--ease-out); }
+
+/* ===================== Screen 2: swipe list ===================== */
+.hint { display: flex; gap: var(--s-2); align-items: flex-start; font-size: var(--step--1); color: var(--text-2); margin: 0 0 var(--s-4); }
+.hint svg { margin-top: 2px; }
+.group-label { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-2); margin: var(--s-5) 0 var(--s-2) var(--s-1); }
+.swipe-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); }
+.swipe {
+  --actions-w: 186px;
+  position: relative; border-radius: var(--r-lg); overflow: hidden; background: var(--surface-2);
+  transition: opacity var(--dur-3) var(--ease-out), max-height var(--dur-3) var(--ease-out); max-height: 120px;
+}
+.swipe.removing { opacity: 0; max-height: 0; }
+.swipe-actions { position: absolute; inset: 0 0 0 auto; width: var(--actions-w); display: flex; visibility: hidden; }
+.swipe.is-open .swipe-actions, .swipe.dragging .swipe-actions { visibility: visible; }
+.swipe-actions button {
+  flex: 1; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  font-size: 12px; font-weight: 600; min-width: var(--tap-min);
+}
+.swipe-actions button:focus-visible { outline: 3px solid var(--text); outline-offset: -5px; border-radius: var(--r-md); }
+.act-skip { background: var(--skip-bg); color: var(--skip-text); }
+.act-archive { background: var(--archive-bg); color: #fff; }
+.act-delete { background: var(--danger-bg); color: #fff; }
+.swipe-content {
+  position: relative; z-index: 1; display: flex; align-items: center; gap: var(--s-3); min-height: 72px; padding: var(--s-3) var(--s-1) var(--s-3) var(--s-4);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); touch-action: pan-y; user-select: none;
+  margin-right: 0; transition: margin-right var(--dur-3) var(--ease-out);
+}
+/* The row narrows (rather than sliding off-screen) so its name stays readable while actions are revealed. */
+.swipe.is-open .swipe-content { margin-right: calc(var(--actions-w) - 12px); box-shadow: var(--shadow-2); }
+.swipe.dragging .swipe-content { transition: none; }
+.more-btn { width: var(--tap-min); height: var(--tap-min); flex: none; border: 0; background: none; border-radius: var(--r-full); display: grid; place-items: center; color: var(--text-2); }
+.swipe.is-open .more-btn, .swipe.dragging .more-btn { display: none; }   /* actions are already visible */
+.more-btn:hover, .more-btn[aria-expanded="true"] { background: var(--surface-2); color: var(--text); }
+.menu {
+  position: absolute; right: var(--s-2); top: calc(100% - 6px); z-index: 20; min-width: 200px; padding: var(--s-1);
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-4);
+  animation: pop var(--dur-2) var(--ease-out); transform-origin: top right;
+}
+.menu.up { top: auto; bottom: calc(100% - 6px); transform-origin: bottom right; }
+@keyframes pop { from { opacity: 0; transform: scale(0.96); } }
+.menu button {
+  display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: var(--tap-min); padding: 0 var(--s-3); border: 0; background: none;
+  border-radius: var(--r-md); font-size: 15px; text-align: left;
+}
+.menu button:hover { background: var(--surface-2); }
+.menu .danger { color: oklch(50% 0.19 27); }
+:root[data-theme="dark"] .menu .danger { color: oklch(76% 0.13 27); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .menu .danger { color: oklch(76% 0.13 27); } }
+.swipe-item { position: relative; }
+.swipe-item.menu-open { z-index: 20; }
+.swipe-item.menu-open .swipe { overflow: visible; }
+
+/* Toast (per screen), above the tab bar */
+.toast {
+  position: absolute; left: calc(var(--s-4) + var(--sal)); right: calc(var(--s-4) + var(--sar)); bottom: calc(var(--sab) + 72px); z-index: 25;
+  display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); min-height: 52px;
+  background: var(--n-900); color: var(--n-50); border-radius: var(--r-lg); box-shadow: var(--shadow-3); font-size: 15px;
+  animation: rise var(--dur-3) var(--ease-out);
+}
+:root[data-theme="dark"] .toast { background: var(--n-100); color: var(--n-950); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { background: var(--n-100); color: var(--n-950); } }
+.toast span { flex: 1; min-width: 0; }
+.toast button { border: 0; background: none; color: inherit; font-weight: 700; min-height: var(--tap-min); padding: 0 var(--s-3); border-radius: var(--r-md); text-decoration: underline; text-underline-offset: 3px; }
+.toast button:focus-visible { outline-color: currentColor; }
+.screen:has(.thumb-action) .toast { bottom: calc(var(--sab) + 140px); }   /* stay clear of the primary action */
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+
+/* ===================== Screen 3: insights + sheet ===================== */
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-xl); padding: var(--s-5); margin-bottom: var(--s-3); }
+.stat-card .big { font: 600 2.5rem/1 var(--font-serif); font-variant-numeric: tabular-nums; }
+.stat-card p { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--step--1); }
+.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--s-2); align-items: end; height: 96px; margin-top: var(--s-4); }
+.bars span { display: grid; gap: 6px; justify-items: center; font-size: 12px; color: var(--text-2); }
+.bars i { display: block; width: 100%; border-radius: 6px; background: var(--hero-ring-bg); }
+.bars .today i { background: var(--primary); }
+.stat-row { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-3); }
+.stat-row .stat-card { padding: var(--s-4); }
+.stat-row .big { font-size: 1.75rem; }
+
+.scrim { position: absolute; inset: 0; z-index: 40; background: var(--scrim); animation: fade var(--dur-3) var(--ease-out); }
+@keyframes fade { from { opacity: 0; } }
+dialog.sheet {
+  position: absolute; inset: auto 0 0 0; z-index: 50; margin: 0; width: 100%; max-width: none; max-height: calc(100% - var(--sat) - 24px);
+  padding: 0; border: 0; color: var(--text); background: var(--surface);
+  border-radius: 30px 30px 0 0; box-shadow: var(--shadow-4); flex-direction: column;
+}
+dialog.sheet[open] { display: flex; animation: sheet-in var(--dur-4) var(--ease-out); }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+.grabber { width: 40px; height: 5px; border-radius: var(--r-full); background: var(--border-strong); margin: 8px auto 0; flex: none; }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) calc(var(--s-4) + var(--sar)) var(--s-2) calc(var(--s-5) + var(--sal)); }
+.sheet-head h3 { font: 600 1.375rem/1.2 var(--font-serif); letter-spacing: -0.015em; }
+.sheet-head .icon-btn { background: var(--surface-2); border-color: transparent; }
+.sheet-body { overflow-y: auto; padding: var(--s-2) calc(var(--s-5) + var(--sar)) var(--s-4) calc(var(--s-5) + var(--sal)); display: grid; gap: var(--s-5); }
+.sheet-body legend, .amount-label { font-weight: 600; font-size: 15px; margin-bottom: var(--s-2); padding: 0; }
+.sheet fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.choice {
+  position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: 56px; padding: var(--s-2) var(--s-3);
+  border: 1.5px solid var(--border); border-radius: var(--r-lg); cursor: pointer; font-weight: 550; font-size: 15px;
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out);
+}
+.choice .tile { width: 32px; height: 32px; border-radius: 10px; }
+.choice .tile svg { width: 18px; height: 18px; }
+.choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.choice:hover { border-color: var(--n-400); }
+.choice:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.choice:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.qty { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-1); border-radius: var(--r-full); background: var(--surface-2); }
+.qty button { width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--surface); color: var(--text); display: grid; place-items: center; box-shadow: var(--shadow-1); }
+.qty button:hover { background: var(--primary-soft); }
+.qty button:active { transform: scale(0.94); }
+.qty output { font: 600 1.25rem/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.sheet-note { margin: 0; font-size: var(--step--1); color: var(--text-2); }
+.sheet-foot { padding: var(--s-3) calc(var(--s-5) + var(--sar)) calc(var(--sab) + var(--s-3)) calc(var(--s-5) + var(--sal)); border-top: 1px solid var(--border); }
+
+.page-footer { max-width: 1340px; margin: 0 auto; padding: var(--s-6) var(--gutter) max(var(--s-10), env(safe-area-inset-bottom, 0px)); color: var(--text-2); font-size: var(--step--1); border-top: 1px solid var(--border); }
+.page-footer p { margin: 0; max-width: 68ch; }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-droplet" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></symbol>
+  <symbol id="i-walk" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0Z"/><path d="M20 20v-2.38c0-2.12 1.03-3.12 1-5.62-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0Z"/><path d="M16 17h4M4 13h4"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7v14M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+  <symbol id="i-stretch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="5" r="1.5"/><path d="m9 20 3-6 3 6M6 8l6 2 6-2M12 10v4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+  <symbol id="i-phone-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 4 10 8-10 8z"/><path d="M19 5v14"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5zM15 5l4 4"/></symbol>
+  <symbol id="i-today" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16M18 17V9M13 17V5M8 17v-3"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0v1M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+  <symbol id="i-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+</svg>
+
+<header class="page-header">
+  <div>
+    <p class="eyebrow"><span class="dot" aria-hidden="true"><svg class="icon-16"><use href="#i-flame"/></svg></span>Hearth, a habit tracker</p>
+    <h1>Mobile patterns, in the hand</h1>
+    <p>Three working screens. Tick habits, swipe or open a row's menu, and log a habit from the bottom sheet. Each caption names the law the screen is built on.</p>
+  </div>
+  <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme">
+    <svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
+    <svg class="icon moon" aria-hidden="true"><use href="#i-moon"/></svg>
+  </button>
+</header>
+
+<main class="stage">
+  <!-- ======================= Screen 1: Home ======================= -->
+  <figure class="device" aria-labelledby="cap1">
+    <div class="phone">
+      <section class="screen" id="screen-home" aria-label="Home screen">
+        <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="sys">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10 10 0 0 0 8 .6 10 10 0 0 0 .8 3.5L2 4.7a8.4 8.4 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 8 4a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 1 .2 1.3.5L8 11 6.7 9.6c.3-.3.8-.5 1.3-.5Z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" fill="currentColor" opacity=".45"/></svg>
+        </span></div>
+        <div class="island" aria-hidden="true"></div>
+
+        <div class="app-main">
+          <div class="content">
+            <header class="app-head">
+              <div>
+                <p class="date">Tuesday, 17 November</p>
+                <h2>Good morning, Priya</h2>
+              </div>
+              <button class="avatar" type="button" aria-label="Profile and settings">PN</button>
+            </header>
+
+            <section class="hero" aria-labelledby="hero-title">
+              <div class="ring" aria-hidden="true">
+                <svg viewBox="0 0 96 96"><circle class="track" cx="48" cy="48" r="40" fill="none" stroke-width="9"/><circle class="value" id="ring-value" cx="48" cy="48" r="40" fill="none" stroke-width="9" stroke-linecap="round" stroke-dasharray="251.3" stroke-dashoffset="83.8"/></svg>
+                <div class="ring-label"><b id="ring-count">4</b><span>of 6</span></div>
+              </div>
+              <div>
+                <h3 id="hero-title"><span id="hero-sentence">4 of 6 habits done today</span></h3>
+                <p id="hero-sub">Two to go. Water is nearly there.</p>
+                <span class="streak"><svg class="icon-16" aria-hidden="true"><use href="#i-flame"/></svg>12-day streak</span>
+              </div>
+            </section>
+
+            <div class="list-head"><h3>Today</h3><button class="text-btn" type="button">Reorder</button></div>
+            <ul class="habits" id="home-habits">
+              <li class="habit" data-habit="water">
+                <span class="tile" style="--th:230" aria-hidden="true"><svg class="icon"><use href="#i-droplet"/></svg></span>
+                <span class="habit-text"><span class="habit-name">Drink water</span><span class="habit-meta" data-meta>6 of 8 glasses</span><span class="mini-progress" style="--th:230" aria-hidden="true"><i style="width:75%"></i></span></span>
+                <button class="check-btn" type="button" aria-pressed="false" aria-label="Drink water done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+              <li class="habit">
+                <span class="tile" style="--th:150" aria-hidden="true"><svg class="icon"><use href="#i-walk"/></svg></span>
+                <span class="habit-text"><span class="habit-name">Morning walk</span><span class="habit-meta done" data-meta>Done at 7:42</span></span>
+                <button class="check-btn" type="button" aria-pressed="true" aria-label="Morning walk done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+              <li class="habit">
+                <span class="tile" style="--th:70" aria-hidden="true"><svg class="icon"><use href="#i-book"/></svg></span>
+                <span class="habit-text"><span class="habit-name">Read 20 pages</span><span class="habit-meta done" data-meta>Done at 8:10</span></span>
+                <button class="check-btn" type="button" aria-pressed="true" aria-label="Read 20 pages done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+              <li class="habit">
+                <span class="tile" style="--th:10" aria-hidden="true"><svg class="icon"><use href="#i-stretch"/></svg></span>
+                <span class="habit-text"><span class="habit-name">Stretch</span><span class="habit-meta done" data-meta>Done at 6:55</span></span>
+                <button class="check-btn" type="button" aria-pressed="true" aria-label="Stretch done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+              <li class="habit">
+                <span class="tile" style="--th:300" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
+                <span class="habit-text"><span class="habit-name">Journal</span><span class="habit-meta done" data-meta>Done at 7:05</span></span>
+                <button class="check-btn" type="button" aria-pressed="true" aria-label="Journal done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+              <li class="habit">
+                <span class="tile" style="--th:270" aria-hidden="true"><svg class="icon"><use href="#i-phone-off"/></svg></span>
+                <span class="habit-text"><span class="habit-name">No phone after 22:00</span><span class="habit-meta" data-meta>Tonight</span></span>
+                <button class="check-btn" type="button" aria-pressed="false" aria-label="No phone after 22:00 done"><span class="ring-ui"><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg></span></button>
+              </li>
+            </ul>
+          </div>
+
+          <div class="thumb-action">
+            <button class="btn-primary" type="button" data-open-sheet="sheet-home"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Log a habit</button>
+          </div>
+          <nav class="tabbar" aria-label="Home screen tabs">
+            <a href="#screen-home" aria-current="page"><svg class="icon-24" aria-hidden="true"><use href="#i-today"/></svg>Today</a>
+            <a href="#screen-habits"><svg class="icon-24" aria-hidden="true"><use href="#i-list"/></svg>Habits</a>
+            <a href="#screen-sheet"><svg class="icon-24" aria-hidden="true"><use href="#i-chart"/></svg>Insights</a>
+            <a href="#screen-home"><svg class="icon-24" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+          </nav>
+        </div>
+        <div class="toast-region" aria-live="polite"></div>
+        <div class="home-indicator" aria-hidden="true"></div>
+      </section>
+    </div>
+    <figcaption class="law" id="cap1">
+      <span class="law-tags"><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-target"/></svg>Fitts's Law</span><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-hand"/></svg>Thumb zone</span></span>
+      <h2>Home: the main action sits where the thumb rests</h2>
+      <p>"Log a habit" is a full-width 56px button directly above the tab bar, so it is big and close (Fitts). Tabs and check buttons are at least 44px, and everything you tap often is in the bottom third.</p>
+      <p>Try it: tick a habit to move the ring, or tap "Log a habit" to open the sheet.</p>
+    </figcaption>
+  </figure>
+
+  <!-- ======================= Screen 2: Habits list ======================= -->
+  <figure class="device" aria-labelledby="cap2">
+    <div class="phone">
+      <section class="screen" id="screen-habits" aria-label="Habits screen">
+        <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="sys">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10 10 0 0 0 8 .6 10 10 0 0 0 .8 3.5L2 4.7a8.4 8.4 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 8 4a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 1 .2 1.3.5L8 11 6.7 9.6c.3-.3.8-.5 1.3-.5Z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" fill="currentColor" opacity=".45"/></svg>
+        </span></div>
+        <div class="island" aria-hidden="true"></div>
+
+        <div class="app-main">
+          <div class="content">
+            <header class="app-head">
+              <div><p class="date"><span id="habit-count">6</span> active habits</p><h3>Habits</h3></div>
+              <button class="icon-btn" type="button" aria-label="New habit"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+            </header>
+            <p class="hint"><svg class="icon-16" aria-hidden="true"><use href="#i-hand"/></svg><span>Swipe a row left for quick actions, or use its More button.</span></p>
+
+            <h4 class="group-label">Morning</h4>
+            <ul class="swipe-list" id="swipe-list">
+              <li class="swipe-item" data-name="Morning walk">
+                <div class="swipe">
+                  <div class="swipe-actions" inert>
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:150" aria-hidden="true"><svg class="icon"><use href="#i-walk"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">Morning walk</span><span class="habit-meta">Every day at 7:30</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for Morning walk"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+              <li class="swipe-item" data-name="Read 20 pages">
+                <div class="swipe is-open">
+                  <div class="swipe-actions">
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:70" aria-hidden="true"><svg class="icon"><use href="#i-book"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">Read 20 pages</span><span class="habit-meta">Weekdays at 8:00</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for Read 20 pages"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+              <li class="swipe-item" data-name="Stretch">
+                <div class="swipe">
+                  <div class="swipe-actions" inert>
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:10" aria-hidden="true"><svg class="icon"><use href="#i-stretch"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">Stretch</span><span class="habit-meta">Every day, 10 minutes</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for Stretch"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+            <h4 class="group-label">All day and evening</h4>
+            <ul class="swipe-list">
+              <li class="swipe-item" data-name="Drink water">
+                <div class="swipe">
+                  <div class="swipe-actions" inert>
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:230" aria-hidden="true"><svg class="icon"><use href="#i-droplet"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">Drink water</span><span class="habit-meta">8 glasses a day</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for Drink water"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+              <li class="swipe-item" data-name="Journal">
+                <div class="swipe">
+                  <div class="swipe-actions" inert>
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:300" aria-hidden="true"><svg class="icon"><use href="#i-pen"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">Journal</span><span class="habit-meta">Mon, Wed and Fri</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for Journal"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+              <li class="swipe-item" data-name="No phone after 22:00">
+                <div class="swipe">
+                  <div class="swipe-actions" inert>
+                    <button type="button" class="act-skip" data-act="skip"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+                    <button type="button" class="act-archive" data-act="archive"><svg class="icon" aria-hidden="true"><use href="#i-archive"/></svg>Archive</button>
+                    <button type="button" class="act-delete" data-act="delete"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button>
+                  </div>
+                  <div class="swipe-content">
+                    <span class="tile" style="--th:270" aria-hidden="true"><svg class="icon"><use href="#i-phone-off"/></svg></span>
+                    <span class="habit-text"><span class="habit-name">No phone after 22:00</span><span class="habit-meta">Every night</span></span>
+                    <button class="more-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-label="More actions for No phone after 22:00"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  </div>
+                </div>
+              </li>
+            </ul>
+          </div>
+          <nav class="tabbar" aria-label="Habits screen tabs">
+            <a href="#screen-home"><svg class="icon-24" aria-hidden="true"><use href="#i-today"/></svg>Today</a>
+            <a href="#screen-habits" aria-current="page"><svg class="icon-24" aria-hidden="true"><use href="#i-list"/></svg>Habits</a>
+            <a href="#screen-sheet"><svg class="icon-24" aria-hidden="true"><use href="#i-chart"/></svg>Insights</a>
+            <a href="#screen-habits"><svg class="icon-24" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+          </nav>
+        </div>
+        <div class="toast-region" aria-live="polite"></div>
+        <div class="home-indicator" aria-hidden="true"></div>
+      </section>
+    </div>
+    <figcaption class="law" id="cap2">
+      <span class="law-tags"><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-layers"/></svg>Jakob's Law</span><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-hand"/></svg>No gesture-only actions</span></span>
+      <h2>Habits: swipe like in mail, with a visible way too</h2>
+      <p>Swipe-left actions behave like the apps people already use (Jakob). "Read 20 pages" is shown mid-swipe. Every swipe action is also in the row's More menu, so keyboard, switch and screen-reader users are never stuck.</p>
+      <p>Delete removes the row at once and offers Undo, instead of an "Are you sure?" dialog.</p>
+    </figcaption>
+  </figure>
+
+  <!-- ======================= Screen 3: Bottom sheet ======================= -->
+  <figure class="device" aria-labelledby="cap3">
+    <div class="phone">
+      <section class="screen" id="screen-sheet" aria-label="Insights screen with bottom sheet">
+        <div class="statusbar" aria-hidden="true"><span>9:41</span><span class="sys">
+          <svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.3c2.3 0 4.4.9 6 2.4l1.2-1.2A10 10 0 0 0 8 .6 10 10 0 0 0 .8 3.5L2 4.7a8.4 8.4 0 0 1 6-2.4Zm0 3.4c1.4 0 2.6.5 3.6 1.4l1.2-1.2A6.8 6.8 0 0 0 8 4a6.8 6.8 0 0 0-4.8 1.9l1.2 1.2c1-.9 2.2-1.4 3.6-1.4Zm0 3.4c.5 0 1 .2 1.3.5L8 11 6.7 9.6c.3-.3.8-.5 1.3-.5Z"/></svg>
+          <svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="23" height="12" rx="3.5" stroke="currentColor" opacity=".45"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2Z" fill="currentColor" opacity=".45"/></svg>
+        </span></div>
+        <div class="island" aria-hidden="true"></div>
+
+        <div class="app-main">
+          <div class="content">
+            <header class="app-head"><div><p class="date">10 to 16 November</p><h3>Insights</h3></div></header>
+            <section class="stat-card" aria-labelledby="wk-title">
+              <h4 class="visually-hidden" id="wk-title">This week</h4>
+              <span class="big">82%</span>
+              <p>of planned habits done this week, up from 71%</p>
+              <div class="bars" role="img" aria-label="Habits done per day: Monday 5, Tuesday 6, Wednesday 4, Thursday 6, Friday 5, Saturday 3, Sunday 5 of 6">
+                <span><i style="height:55px"></i>M</span><span><i style="height:66px"></i>T</span><span><i style="height:44px"></i>W</span><span><i style="height:66px"></i>T</span><span><i style="height:55px"></i>F</span><span><i style="height:33px"></i>S</span><span class="today"><i style="height:55px"></i>S</span>
+              </div>
+            </section>
+            <div class="stat-row">
+              <section class="stat-card"><span class="big">21</span><p>days, best streak: Morning walk</p></section>
+              <section class="stat-card"><span class="big">47</span><p>glasses of water this week</p></section>
+            </div>
+          </div>
+          <div class="thumb-action">
+            <button class="btn-primary" type="button" data-open-sheet="sheet-insights"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Log a habit</button>
+          </div>
+          <nav class="tabbar" aria-label="Insights screen tabs">
+            <a href="#screen-home"><svg class="icon-24" aria-hidden="true"><use href="#i-today"/></svg>Today</a>
+            <a href="#screen-habits"><svg class="icon-24" aria-hidden="true"><use href="#i-list"/></svg>Habits</a>
+            <a href="#screen-sheet" aria-current="page"><svg class="icon-24" aria-hidden="true"><use href="#i-chart"/></svg>Insights</a>
+            <a href="#screen-sheet"><svg class="icon-24" aria-hidden="true"><use href="#i-user"/></svg>Profile</a>
+          </nav>
+        </div>
+        <div class="toast-region" aria-live="polite"></div>
+        <div class="home-indicator" aria-hidden="true"></div>
+      </section>
+    </div>
+    <figcaption class="law" id="cap3">
+      <span class="law-tags"><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-list"/></svg>Hick's Law</span><span class="law-tag"><svg class="icon-16" aria-hidden="true"><use href="#i-target"/></svg>Fitts's Law</span></span>
+      <h2>Bottom sheet: few choices, confirm at the bottom</h2>
+      <p>Four suggested habits, one amount stepper and one primary button, so the decision is quick (Hick). The sheet rises from the bottom with the confirm button in thumb reach; close it with the X, the scrim, or Esc.</p>
+      <p>The same sheet opens from "Log a habit" on the Home screen.</p>
+    </figcaption>
+  </figure>
+</main>
+
+<footer class="page-footer">
+  <p>Hearth is a fictional app made to demonstrate mobile UX patterns. Frames are 390 by 844 points; on phones the frames drop their bezel and use the device's real safe areas.</p>
+</footer>
+
+<!-- Sheet template, stamped into Home and Insights. __ID__ is replaced per instance. -->
+<template id="sheet-tpl">
+  <div class="scrim" data-close hidden></div>
+  <dialog class="sheet" id="__ID__" aria-labelledby="__ID__-title">
+    <div class="grabber" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h3 id="__ID__-title">Log a habit</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <fieldset>
+        <legend>Which habit?</legend>
+        <div class="choices">
+          <label class="choice"><input type="radio" name="__ID__-habit" value="water" checked><span class="tile" style="--th:230" aria-hidden="true"><svg><use href="#i-droplet"/></svg></span>Water</label>
+          <label class="choice"><input type="radio" name="__ID__-habit" value="read"><span class="tile" style="--th:70" aria-hidden="true"><svg><use href="#i-book"/></svg></span>Reading</label>
+          <label class="choice"><input type="radio" name="__ID__-habit" value="stretch"><span class="tile" style="--th:10" aria-hidden="true"><svg><use href="#i-stretch"/></svg></span>Stretch</label>
+          <label class="choice"><input type="radio" name="__ID__-habit" value="journal"><span class="tile" style="--th:300" aria-hidden="true"><svg><use href="#i-pen"/></svg></span>Journal</label>
+        </div>
+      </fieldset>
+      <div>
+        <p class="amount-label" id="__ID__-amt" style="margin-top:0">Amount</p>
+        <div class="qty" role="group" aria-labelledby="__ID__-amt">
+          <button type="button" data-step="-1" aria-label="Less"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button>
+          <output aria-live="polite">1 glass</output>
+          <button type="button" data-step="1" aria-label="More"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
+      </div>
+      <p class="sheet-note">Logged to today, Tuesday 17 November. You can edit it later from Habits.</p>
+    </div>
+    <div class="sheet-foot">
+      <button class="btn-primary" type="button" data-log>Log 1 glass</button>
+    </div>
+  </dialog>
+</template>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+  /* ---------- Theme toggle ---------- */
+  var root = document.documentElement, toggle = $('.theme-toggle');
+  function effectiveTheme() { return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+  function syncToggle() { toggle.setAttribute('aria-label', effectiveTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  toggle.addEventListener('click', function () { root.dataset.theme = effectiveTheme() === 'dark' ? 'light' : 'dark'; syncToggle(); });
+  syncToggle();
+
+  /* ---------- Toasts (one region per screen) ---------- */
+  function toast(screen, text, undo) {
+    var region = $('.toast-region', screen), t = document.createElement('div');
+    region.innerHTML = ''; t.className = 'toast';
+    var s = document.createElement('span'); s.textContent = text; t.appendChild(s);
+    if (undo) { var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Undo'; b.onclick = function () { undo(); t.remove(); }; t.appendChild(b); }
+    region.appendChild(t);
+    clearTimeout(region._t); region._t = setTimeout(function () { t.remove(); }, 6000);
+  }
+
+  /* ---------- Home: check-offs drive the progress ring ---------- */
+  var home = $('#screen-home');
+  function syncRing() {
+    var done = $$('.check-btn[aria-pressed="true"]', home).length, total = $$('.check-btn', home).length;
+    var C = 251.3; $('#ring-value').setAttribute('stroke-dashoffset', String(C - C * done / total));
+    $('#ring-count').textContent = done;
+    $('#hero-sentence').textContent = done + ' of ' + total + ' habits done today';
+    var left = total - done;
+    $('#hero-sub').textContent = left === 0 ? 'All done. Enjoy your evening.' : left === 1 ? 'One to go. You have got this.' : (left === 2 ? 'Two' : left) + ' to go. Water is nearly there.';
+  }
+  function stamp() { var d = new Date(); return 'Done at ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  $$('.check-btn', home).forEach(function (b) {
+    var meta = $('[data-meta]', b.closest('.habit')), original = meta.textContent, wasDone = meta.classList.contains('done');
+    b.addEventListener('click', function () {
+      var on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on));
+      if (on) { meta.textContent = wasDone ? original : stamp(); meta.classList.add('done'); }
+      else { meta.textContent = wasDone ? 'Not done yet' : original; meta.classList.remove('done'); }
+      syncRing();
+    });
+  });
+
+  /* ---------- Bottom sheets ---------- */
+  var UNITS = {
+    water:   { one: 'glass', many: 'glasses', start: 1, step: 1 },
+    read:    { one: 'page', many: 'pages', start: 20, step: 5 },
+    stretch: { one: 'minute', many: 'minutes', start: 10, step: 5 },
+    journal: { one: 'entry', many: 'entries', start: 1, step: 1 }
+  };
+  var water = 6;
+  function makeSheet(screen, id, startOpen) {
+    var tpl = $('#sheet-tpl').innerHTML.replace(/__ID__/g, id);
+    screen.insertAdjacentHTML('beforeend', tpl);
+    var dlg = document.getElementById(id), scrim = dlg.previousElementSibling, main = $('.app-main', screen);
+    var out = $('output', dlg), logBtn = $('[data-log]', dlg), qty = 1, opener = null;
+    function habit() { return $('input[type=radio]:checked', dlg).value; }
+    function label() { var u = UNITS[habit()]; return qty + ' ' + (qty === 1 ? u.one : u.many); }
+    function render() { out.textContent = label(); logBtn.textContent = 'Log ' + label(); }
+    $$('input[type=radio]', dlg).forEach(function (r) { r.addEventListener('change', function () { qty = UNITS[r.value].start; render(); }); });
+    $$('[data-step]', dlg).forEach(function (b) { b.addEventListener('click', function () { qty = Math.max(UNITS[habit()].step === 1 ? 1 : 5, qty + (+b.dataset.step) * UNITS[habit()].step); render(); }); });
+    function open(from) {
+      opener = from || null; scrim.hidden = false; main.inert = true;
+      if (from) dlg.show(); else dlg.setAttribute('open', '');   /* initial state: open without moving focus */
+      if (from) $('[data-close].icon-btn', dlg).focus();
+    }
+    function close() {
+      dlg.close(); scrim.hidden = true; main.inert = false;
+      if (opener) opener.focus();
+    }
+    $$('[data-close]', screen).forEach(function (b) { b.addEventListener('click', close); });
+    dlg.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); close(); } });
+    logBtn.addEventListener('click', function () {
+      var h = habit(), text = 'Logged ' + label();
+      if (h === 'water') {
+        water = Math.min(8, water + qty);
+        var row = $('[data-habit="water"]', home);
+        $('[data-meta]', row).textContent = water + ' of 8 glasses';
+        $('.mini-progress i', row).style.width = (water / 8 * 100) + '%';
+        if (water >= 8) { $('.check-btn', row).setAttribute('aria-pressed', 'true'); $('[data-meta]', row).classList.add('done'); syncRing(); }
+        text += '. ' + water + ' of 8 today.';
+      }
+      close(); toast(screen, text);
+    });
+    render();
+    $$('[data-open-sheet="' + id + '"]').forEach(function (b) { b.addEventListener('click', function () { open(b); }); });
+    if (startOpen) open(null);
+  }
+  makeSheet(home, 'sheet-home', false);
+  makeSheet($('#screen-sheet'), 'sheet-insights', true);
+
+  /* ---------- Swipe rows + More actions menu ---------- */
+  var habitsScreen = $('#screen-habits');
+  function setOpen(swipe, on) {
+    swipe.classList.toggle('is-open', on);
+    $('.swipe-actions', swipe).inert = !on;           /* hidden actions are not focusable */
+  }
+  function closeAll(except) { $$('.swipe.is-open', habitsScreen).forEach(function (s) { if (s !== except) setOpen(s, false); }); }
+
+  $$('.swipe', habitsScreen).forEach(function (swipe) {
+    var content = $('.swipe-content', swipe), startX = 0, dx = 0, dragging = false, base = 0;
+    content.addEventListener('pointerdown', function (e) {
+      if (e.target.closest('button') || e.button !== 0) return;
+      startX = e.clientX; dx = 0; dragging = true;
+      base = swipe.classList.contains('is-open') ? -(swipe.querySelector('.swipe-actions').offsetWidth - 12) : 0;
+      swipe.classList.add('dragging'); content.setPointerCapture(e.pointerId);
+    });
+    content.addEventListener('pointermove', function (e) {
+      if (!dragging) return; dx = e.clientX - startX;
+      var max = swipe.querySelector('.swipe-actions').offsetWidth;
+      var x = Math.max(-max, Math.min(0, base + dx));
+      content.style.marginRight = (-x) + 'px';
+    });
+    function end() {
+      if (!dragging) return; dragging = false; swipe.classList.remove('dragging'); content.style.marginRight = '';
+      var max = swipe.querySelector('.swipe-actions').offsetWidth, x = base + dx;
+      if (Math.abs(dx) < 6) { if (swipe.classList.contains('is-open')) setOpen(swipe, false); return; }
+      var open = x < -max / 3; if (open) closeAll(swipe); setOpen(swipe, open);
+    }
+    content.addEventListener('pointerup', end); content.addEventListener('pointercancel', end);
+  });
+
+  function act(item, what) {
+    var name = item.dataset.name, list = item.parentNode, next = item.nextSibling;
+    closeMenu();
+    if (what === 'skip') { setOpen($('.swipe', item), false); $('.habit-meta', item).textContent = 'Skipped today'; toast(habitsScreen, 'Skipped ' + name + ' for today'); return; }
+    if (what === 'edit') { toast(habitsScreen, 'Editing ' + name); return; }
+    var sw = $('.swipe', item); sw.classList.add('removing');
+    setTimeout(function () {
+      item.remove(); updateCount();
+      toast(habitsScreen, (what === 'delete' ? 'Deleted ' : 'Archived ') + name, function () {
+        sw.classList.remove('removing'); setOpen(sw, false); list.insertBefore(item, next); updateCount(); $('.more-btn', item).focus();
+      });
+    }, reduce.matches ? 0 : 260);
+  }
+  function updateCount() { $('#habit-count').textContent = $$('.swipe-item', habitsScreen).length; }
+  habitsScreen.addEventListener('click', function (e) {
+    var a = e.target.closest('.swipe-actions [data-act]'); if (a) act(a.closest('.swipe-item'), a.dataset.act);
+  });
+
+  /* More actions: a disclosure menu of buttons; Esc and outside click close it. */
+  var openMenu = null;
+  function closeMenu(focusBack) {
+    if (!openMenu) return;
+    var m = openMenu; openMenu = null;
+    m.menu.remove(); m.btn.setAttribute('aria-expanded', 'false'); m.item.classList.remove('menu-open');
+    if (focusBack) m.btn.focus();
+  }
+  $$('.more-btn', habitsScreen).forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var item = btn.closest('.swipe-item');
+      if (openMenu && openMenu.btn === btn) { closeMenu(true); return; }
+      closeMenu(); closeAll();
+      var menu = document.createElement('div'); menu.className = 'menu';
+      menu.setAttribute('aria-label', 'Actions for ' + item.dataset.name); menu.setAttribute('role', 'group');
+      [['edit', 'i-pencil', 'Edit habit'], ['skip', 'i-skip', 'Skip today'], ['archive', 'i-archive', 'Archive'], ['delete', 'i-trash', 'Delete']].forEach(function (o) {
+        var b = document.createElement('button'); b.type = 'button'; b.dataset.menuAct = o[0];
+        if (o[0] === 'delete') b.className = 'danger';
+        b.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#' + o[1] + '"/></svg><span></span>'; b.lastChild.textContent = o[2];
+        menu.appendChild(b);
+      });
+      $('.swipe', item).appendChild(menu); item.classList.add('menu-open');
+      /* flip upward if it would overflow the screen bottom */
+      var sr = habitsScreen.getBoundingClientRect(), mr = menu.getBoundingClientRect();
+      if (mr.bottom > sr.bottom - 100) menu.classList.add('up');
+      btn.setAttribute('aria-expanded', 'true');
+      openMenu = { btn: btn, menu: menu, item: item };
+      menu.firstChild.focus();
+      menu.addEventListener('click', function (ev) { var b = ev.target.closest('[data-menu-act]'); if (b) act(item, b.dataset.menuAct); });
+    });
+  });
+  document.addEventListener('click', function (e) { if (openMenu && !openMenu.menu.contains(e.target)) closeMenu(); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (openMenu) { closeMenu(true); return; }
+    var s = document.activeElement && document.activeElement.closest('.swipe.is-open'); if (s) { setOpen(s, false); $('.more-btn', s).focus(); }
+  });
+})();
+</script>
+</body>
+</html>

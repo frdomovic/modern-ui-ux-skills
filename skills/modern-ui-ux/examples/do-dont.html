@@ -1,0 +1,1349 @@
+<!doctype html>
+<!--
+PURPOSE: Teaching page. 14 side-by-side "Don't / Do" pairs rendered as live mini-UIs (real HTML controls in framed
+panels), each labelled with the law or principle it illustrates and a one-line reason. Use it to explain a review
+comment, or copy the "Do" side straight into a product.
+LAWS & PRINCIPLES DEMONSTRATED:
+  - Recognition over recall + WCAG 3.3.2: visible labels instead of placeholder-as-label (01).
+  - Von Restorff + Hick's Law: one primary action, the rest demoted (02).
+  - WCAG 1.4.3 Contrast (Minimum): 4.5:1 body text (03).
+  - Consistency / Jakob's Law + Aesthetic-Usability: one SVG icon set, never mixed styles or emoji (04).
+  - Readability (F-pattern scanning): left-aligned paragraphs with a 45-75ch measure (05).
+  - Forgiveness / error prevention: undo toast instead of "Are you sure?" (06, live).
+  - Doherty Threshold + Continuity: skeletons that mirror the final layout instead of a bare spinner (07, live).
+  - Error recovery + Postel's Law: errors say what is wrong and how to fix it; flexible input (08, live).
+  - WCAG 1.4.1 Use of Color: status as icon + text, not colour alone (09).
+  - Law of Proximity + Common Region: spacing that groups related fields (10).
+  - UX writing / Information scent: buttons name the outcome, not "Submit" (11).
+  - Fitts's Law + WCAG 2.5.8: 44px targets with spacing (12).
+  - Feedback / Visibility of system status: no silent disabled buttons; explain inline (13, live).
+  - Hick's Law + Progressive disclosure + Pareto: show the 3 common options, tuck the rest away (14).
+PATTERNS TO COPY:
+  - Lesson layout: container-queried pair grid (two columns wide, Don't above Do when narrow).
+  - Don't/Do panel headers that use icon + word, not colour alone.
+  - Bad examples kept accessible: wrapped in a labelled figure, broken controls made inert, low-contrast text
+    gets a visually hidden description.
+  - Undo toast with aria-live, focus restore and an empty state.
+  - Inline field error with aria-invalid + aria-describedby, validated on blur.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Do and don't: 14 interface patterns</title>
+<meta name="description" content="Fourteen side-by-side examples of common interface mistakes and their fixes, each tied to a UX law or accessibility rule.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pin native controls (checkboxes, scrollbars, form fields) to the manually chosen theme. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ==========================================================================
+   Page: Do / Don't teaching layout (clean neutral)
+   ========================================================================== */
+:root {
+  --hue: 250;
+  --line-ui: var(--n-500);            /* >= 3:1 control boundaries */
+  --ok-text:     oklch(45% 0.12 150);  --ok-soft:     oklch(95.5% 0.03 150);
+  --danger-text: oklch(50% 0.18 27);   --danger-soft: oklch(96% 0.025 27);
+  --warn-text:   oklch(50% 0.12 70);   --warn-soft:   oklch(96% 0.04 85);
+  --info-text:   oklch(48% 0.13 240);  --info-soft:   oklch(96% 0.025 240);
+  /* deliberately bad illustration colours */
+  --bad-low-bg: var(--n-100);
+  --bad-low-fg: oklch(80% 0.010 var(--hue));
+  --clip-blue:   oklch(62% 0.17 250);
+  --clip-yellow: oklch(86% 0.16 95);
+  --clip-red:    oklch(62% 0.21 27);
+  --clip-green:  oklch(70% 0.17 145);
+  --clip-ink:    oklch(25% 0.02 250);
+  --dot: oklch(88% 0.008 var(--hue));
+  --wrap: 1240px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --line-ui: oklch(58% 0.014 var(--hue));
+    --ok-text:     oklch(80% 0.13 150);  --ok-soft:     oklch(28% 0.05 150);
+    --danger-text: oklch(78% 0.13 25);   --danger-soft: oklch(29% 0.06 25);
+    --warn-text:   oklch(84% 0.12 80);   --warn-soft:   oklch(30% 0.05 75);
+    --info-text:   oklch(80% 0.10 240);  --info-soft:   oklch(29% 0.05 240);
+    --bad-low-bg: var(--n-800);
+    --bad-low-fg: oklch(37% 0.012 var(--hue));
+    --dot: oklch(26% 0.012 var(--hue));
+  }
+}
+:root[data-theme="dark"] {
+  --line-ui: oklch(58% 0.014 var(--hue));
+  --ok-text:     oklch(80% 0.13 150);  --ok-soft:     oklch(28% 0.05 150);
+  --danger-text: oklch(78% 0.13 25);   --danger-soft: oklch(29% 0.06 25);
+  --warn-text:   oklch(84% 0.12 80);   --warn-soft:   oklch(30% 0.05 75);
+  --info-text:   oklch(80% 0.10 240);  --info-soft:   oklch(29% 0.05 240);
+  --bad-low-bg: var(--n-800);
+  --bad-low-fg: oklch(37% 0.012 var(--hue));
+  --dot: oklch(26% 0.012 var(--hue));
+}
+
+html { scroll-behavior: smooth; scroll-padding-top: 5rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body { overflow-x: clip; }
+[hidden] { display: none !important; }
+.wrap { width: 100%; max-width: var(--wrap); margin-inline: auto; padding-inline: var(--gutter); }
+.icon { width: 20px; height: 20px; flex: none; }
+.icon-16 { width: 16px; height: 16px; flex: none; }
+.skip-link { position: absolute; left: var(--s-4); top: -100px; z-index: 100; background: var(--text); color: var(--bg); padding: var(--s-3) var(--s-4); border-radius: var(--r-md); }
+.skip-link:focus { top: var(--s-4); }
+
+/* ---- Header ---- */
+.site-header { position: sticky; top: 0; z-index: var(--z-sticky); background: color-mix(in oklch, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); border-bottom: 1px solid var(--border); }
+.header-row { display: flex; align-items: center; gap: var(--s-4); min-height: 64px; }
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); margin-right: auto; min-height: var(--tap-min); text-decoration: none; color: var(--text); font-family: var(--font-display); font-weight: 700; letter-spacing: -0.02em; }
+.brand-mark { display: inline-grid; grid-template-columns: 1fr 1fr; gap: 2px; width: 22px; height: 22px; }
+.brand-mark span { border-radius: 3px; }
+.brand-mark span:first-child { background: var(--danger-text); }
+.brand-mark span:last-child { background: var(--ok-text); }
+.header-link { display: inline-flex; align-items: center; min-height: var(--tap-min); padding: 0 var(--s-3); border-radius: var(--r-md); color: var(--text-2); text-decoration: none; font-weight: 500; }
+.header-link:hover { color: var(--text); background: var(--surface-2); }
+.icon-btn { display: inline-grid; place-items: center; width: var(--tap-min); height: var(--tap-min); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out); }
+.icon-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.icon-btn:active { transform: translateY(1px); }
+.theme-toggle .moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .sun { display: none; }
+  :root:not([data-theme="light"]) .theme-toggle .moon { display: block; }
+}
+
+/* ---- Intro + index ---- */
+.intro { padding-block: clamp(2.5rem, 2rem + 3vw, 4.5rem) var(--s-10); }
+.intro h1 { font-family: var(--font-display); font-size: var(--step-5); font-weight: 700; letter-spacing: -0.03em; max-width: 18ch; }
+.intro p { color: var(--text-2); font-size: var(--step-1); max-width: 60ch; margin: var(--s-4) 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); padding: 0; list-style: none; }
+.legend li { display: inline-flex; align-items: center; gap: var(--s-2); font-weight: 600; font-size: var(--step--1); padding: 6px 12px 6px 10px; border-radius: var(--r-full); }
+.legend .l-dont { background: var(--danger-soft); color: var(--danger-text); }
+.legend .l-do { background: var(--ok-soft); color: var(--ok-text); }
+
+.index { margin-bottom: var(--s-16); padding: var(--s-6); border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); }
+.index h2 { font-size: var(--step-0); font-weight: 600; letter-spacing: -0.01em; margin-bottom: var(--s-3); }
+.index ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 0 var(--s-6); }
+.index a {
+  display: grid; grid-template-columns: 2.25rem minmax(0, 1fr); align-items: center; gap: var(--s-2);
+  min-height: var(--tap-min); padding: var(--s-2) var(--s-2); border-radius: var(--r-md); text-decoration: none; color: var(--text);
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.index a:hover { background: var(--surface-2); }
+.index a:hover .idx-title { text-decoration: underline; text-underline-offset: 3px; }
+.idx-num { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.idx-title { min-width: 0; overflow-wrap: anywhere; }
+.idx-law { display: block; font-size: var(--step--1); color: var(--text-2); }
+
+/* ---- Lesson ---- */
+.lessons { display: grid; gap: var(--s-16); padding-bottom: var(--s-24); }
+.lesson { container-type: inline-size; scroll-margin-top: 5rem; }
+.lesson-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-4); align-items: baseline; margin-bottom: var(--s-5); }
+.lesson-num { font-family: var(--font-mono); font-size: var(--step-0); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.lesson h2 { font-family: var(--font-display); font-size: var(--step-3); font-weight: 700; letter-spacing: -0.025em; }
+.lesson-meta { grid-column: 2; display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; margin-top: var(--s-2); }
+.law { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 600; padding: 3px 10px; border-radius: var(--r-full); background: var(--primary-soft); color: var(--primary); }
+.law svg { width: 14px; height: 14px; }
+.why { grid-column: 2; margin: var(--s-2) 0 0; color: var(--text-2); max-width: 68ch; }
+.why strong { color: var(--text); font-weight: 600; }
+@container (max-width: 34rem) {
+  .lesson-head { grid-template-columns: minmax(0, 1fr); }
+  .lesson-meta, .why { grid-column: 1; }
+}
+.pair { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 46rem) { .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-5); } }
+
+.panel { margin: 0; display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; box-shadow: var(--shadow-1); }
+.panel-head { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-4); min-height: 44px; font-weight: 600; border-bottom: 1px solid var(--border); }
+.dont .panel-head { color: var(--danger-text); background: var(--danger-soft); }
+.do .panel-head { color: var(--ok-text); background: var(--ok-soft); }
+.panel-head .tag { margin-left: auto; font-weight: 500; font-size: var(--step--1); color: var(--text-2); }
+.stage {
+  position: relative; flex: 1; container-type: inline-size; min-height: 15rem;
+  display: grid; align-items: center; padding: clamp(1rem, 0.6rem + 2vw, 2rem);
+  background-color: var(--bg);
+  background-image: radial-gradient(var(--dot) 1px, transparent 1px); background-size: 16px 16px;
+}
+.stage > * { width: 100%; max-width: 26rem; margin-inline: auto; min-width: 0; }
+.panel figcaption { padding: var(--s-3) var(--s-4); border-top: 1px solid var(--border); color: var(--text-2); font-size: var(--step--1); line-height: 1.5; }
+.panel figcaption strong { color: var(--text); font-weight: 600; }
+.back { display: inline-flex; align-items: center; gap: var(--s-1); margin-top: var(--s-3); min-height: var(--tap-min); color: var(--text-2); font-size: var(--step--1); text-decoration: none; }
+.back:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- Mini-UI primitives (used by both sides) ---- */
+.m-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-5); box-shadow: var(--shadow-2); }
+.m-title { font-size: var(--step-0); font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+.m-sub { font-size: var(--step--1); color: var(--text-2); margin: var(--s-1) 0 0; }
+.m-field { display: grid; gap: var(--s-1); }
+.m-field + .m-field { margin-top: var(--s-4); }
+.m-label { font-size: 0.875rem; font-weight: 500; }
+.m-hint { font-size: 0.8125rem; color: var(--text-2); }
+.m-input {
+  width: 100%; min-height: var(--tap-min); padding: 0 var(--s-3); border: 1px solid var(--line-ui); border-radius: var(--r-sm);
+  background: var(--surface); color: var(--text); transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.m-input::placeholder { color: var(--text-3); }
+.m-input:hover { border-color: var(--text-2); }
+.m-input:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
+.m-input[aria-invalid="true"] { border-color: var(--danger-text); }
+.m-input[aria-invalid="true"]:focus-visible { box-shadow: 0 0 0 3px oklch(60% 0.18 27 / 0.35); }
+.m-row { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.m-row.end { justify-content: flex-end; }
+.m-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap-min); padding: 0 var(--s-4); border-radius: var(--r-sm); border: 1px solid transparent;
+  font-weight: 500; font-size: 0.9375rem; cursor: pointer; white-space: nowrap; background: transparent; color: var(--text);
+  transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.m-btn:active { transform: translateY(1px); }
+.m-btn:disabled { cursor: not-allowed; opacity: 0.5; transform: none; }
+.m-btn.primary { background: var(--primary); color: var(--on-primary); }
+.m-btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.m-btn.secondary { border-color: var(--line-ui); background: var(--surface); }
+.m-btn.secondary:hover:not(:disabled) { background: var(--surface-2); }
+.m-btn.ghost:hover:not(:disabled) { background: var(--surface-2); }
+.m-btn.danger { color: var(--danger-text); }
+.m-btn.danger:hover { background: var(--danger-soft); }
+.m-btn.icon-only { width: var(--tap-min); padding: 0; }
+.m-btn[aria-busy="true"] { cursor: progress; }
+.m-list { list-style: none; margin: 0; padding: 0; }
+.badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; font-weight: 500; padding: 3px 10px 3px 8px; border-radius: var(--r-full); white-space: nowrap; }
+.badge svg { width: 14px; height: 14px; }
+.b-ok { background: var(--ok-soft); color: var(--ok-text); }
+.b-warn { background: var(--warn-soft); color: var(--warn-text); }
+.b-danger { background: var(--danger-soft); color: var(--danger-text); }
+.b-info { background: var(--info-soft); color: var(--info-text); }
+.msg { display: flex; gap: var(--s-2); align-items: flex-start; font-size: 0.875rem; }
+.msg svg { margin-top: 2px; }
+.msg.error { color: var(--danger-text); }
+.msg.ok { color: var(--ok-text); }
+
+/* ---- 01 placeholder ---- */
+.bad-ph .m-input + .m-input { margin-top: var(--s-2); }
+
+/* ---- 02 buttons ---- */
+.bad-equal { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr)); gap: var(--s-2); }
+.bad-equal .m-btn { background: var(--primary); color: var(--on-primary); padding: 0 var(--s-2); }
+.toolbar-good { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.toolbar-good .spacer { flex: 1; }
+
+/* ---- 03 contrast ---- */
+.bad-contrast { background: var(--bad-low-bg); color: var(--bad-low-fg); border-radius: var(--r-md); padding: var(--s-5); }
+.bad-contrast .m-title { color: var(--bad-low-fg); }
+.bad-contrast .m-sub { color: var(--bad-low-fg); }
+.good-contrast { background: var(--surface-2); border-radius: var(--r-md); padding: var(--s-5); }
+.good-contrast .m-sub { color: var(--text-2); }
+.ratio { display: inline-flex; margin-top: var(--s-3); font-family: var(--font-mono); font-size: 0.8125rem; }
+
+/* ---- 04 icons ---- */
+.icon-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-3) var(--s-4); box-shadow: var(--shadow-2); }
+.icon-bar.bad { align-items: flex-end; }
+.icon-bar.bad svg { flex: none; }
+.icon-bar.good { padding: var(--s-2); }
+.icon-bar.good .m-btn { flex-direction: column; gap: 2px; min-height: 56px; padding: var(--s-1) var(--s-2); font-size: 0.75rem; color: var(--text-2); flex: 1; }
+.icon-bar.good .m-btn:hover { color: var(--text); background: var(--surface-2); }
+.icon-bar.good { gap: 2px; }
+.icon-bar.good .m-btn { min-width: 0; }
+@container (max-width: 20rem) { .icon-bar.good .m-btn { padding-inline: 0; font-size: 0.6875rem; } }
+.icon-bar.good .m-btn[aria-current="page"] { color: var(--primary); background: var(--primary-soft); }
+
+/* ---- 05 text alignment ---- */
+.prose-sample { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); padding: var(--s-5); box-shadow: var(--shadow-1); }
+.prose-sample h3 { font-size: var(--step-0); font-weight: 600; margin-bottom: var(--s-2); }
+.prose-sample p { margin: 0; font-size: 0.9375rem; color: var(--text-2); }
+.prose-sample.centered { text-align: center; }
+.prose-sample.centered h3 { text-wrap: wrap; }
+.prose-sample.left p { max-width: 60ch; }
+
+/* ---- 06 delete / undo ---- */
+.files { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-2); overflow: hidden; }
+.files li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4); border-top: 1px solid var(--border); min-height: 52px; }
+.files li:first-child { border-top: 0; }
+.files .fname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.9375rem; }
+.files .fmeta { display: block; font-size: 0.8125rem; color: var(--text-2); }
+.files .ficon { color: var(--text-2); }
+.files-empty { padding: var(--s-6) var(--s-4); text-align: center; color: var(--text-2); font-size: 0.9375rem; display: grid; gap: var(--s-3); justify-items: center; }
+.modal-wrap { position: relative; }
+.modal-wrap .files { filter: saturate(0.6); }
+.fake-scrim { position: absolute; inset: 0; background: var(--scrim); border-radius: var(--r-md); }
+.fake-modal { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(88%, 18rem); background: var(--surface); border-radius: var(--r-md); padding: var(--s-4); box-shadow: var(--shadow-4); }
+.fake-modal p { margin: 0 0 var(--s-3); font-weight: 600; }
+.fake-modal .m-row { justify-content: flex-end; }
+.toast {
+  position: absolute; left: 50%; bottom: var(--s-4); transform: translateX(-50%);
+  width: min(calc(100% - 2rem), 24rem); display: flex; align-items: center; gap: var(--s-3);
+  background: var(--n-900); color: var(--n-50); border-radius: var(--r-md); padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4); box-shadow: var(--shadow-4);
+  font-size: 0.9375rem; z-index: 2;
+}
+:root[data-theme="dark"] .toast { background: var(--n-100); color: var(--n-900); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .toast { background: var(--n-100); color: var(--n-900); } }
+.toast[hidden] { display: none; }
+.toast .t-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast .m-btn { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.toast .m-btn:hover { background: oklch(50% 0.01 var(--hue) / 0.25); }
+.toast .m-btn:focus-visible { outline-color: currentColor; }
+.stage-undo { min-height: 18rem; align-items: start; padding-bottom: 5rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .toast:not([hidden]) { animation: toast-in var(--dur-3) var(--ease-out); }
+  @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 12px); } }
+}
+
+/* ---- 07 loading ---- */
+.load-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-2); padding: var(--s-4); min-height: 13rem; }
+.spinner-box { display: grid; place-items: center; }
+.spinner { width: 32px; height: 32px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--text-2); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.inv-row { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; padding-block: var(--s-3); border-top: 1px solid var(--border); }
+.inv-row:first-of-type { border-top: 0; }
+.avatar { width: 36px; height: 36px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); font-size: 0.8125rem; font-weight: 600; }
+.inv-row .who { font-weight: 500; font-size: 0.9375rem; min-width: 0; overflow-wrap: anywhere; }
+.inv-row .meta { font-size: 0.8125rem; color: var(--text-2); }
+.inv-row .amt { font-family: var(--font-mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+.sk { display: block; border-radius: var(--r-sm); background: var(--surface-2); }
+.sk.circle { width: 36px; height: 36px; border-radius: var(--r-full); }
+.sk.line { height: 12px; }
+.sk.line.short { width: 45%; margin-top: 8px; height: 10px; }
+.sk.amt { width: 64px; height: 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sk { background: linear-gradient(90deg, var(--surface-2) 0%, var(--border) 50%, var(--surface-2) 100%); background-size: 200% 100%; animation: shimmer 1.4s var(--ease-in-out) infinite; }
+  @keyframes shimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+}
+.load-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); flex-wrap: wrap; margin-top: var(--s-3); }
+
+/* ---- 08 errors ---- */
+.bad-banner { display: flex; gap: var(--s-2); align-items: center; padding: var(--s-3); border-radius: var(--r-sm); background: var(--danger-soft); color: var(--danger-text); font-weight: 600; font-size: 0.9375rem; margin-bottom: var(--s-4); }
+
+/* ---- 09 status ---- */
+.deploys li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--border); flex-wrap: wrap; }
+.deploys li:first-child { border-top: 0; }
+.deploys .dname { font-family: var(--font-mono); font-size: 0.875rem; min-width: 0; overflow-wrap: anywhere; }
+.cdot { width: 12px; height: 12px; border-radius: 50%; }
+.cdot.ok { background: var(--ok); } .cdot.warn { background: var(--warn); } .cdot.bad { background: var(--danger); }
+
+/* ---- 10 proximity ---- */
+.cramped .c-field { display: grid; gap: 8px; margin-bottom: 8px; }
+.cramped .m-label { font-size: 0.875rem; }
+.cramped .m-input { min-height: 34px; }
+.cramped .grp-title { font-weight: 600; font-size: 0.875rem; margin: 8px 0; }
+.grouped fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s-3); }
+.grouped fieldset + fieldset { margin-top: var(--s-6); padding-top: var(--s-5); border-top: 1px solid var(--border); }
+.grouped legend { font-weight: 600; font-size: 0.9375rem; padding: 0; margin-bottom: var(--s-3); }
+.grouped .m-field + .m-field { margin-top: 0; }
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 7rem); gap: var(--s-3); }
+@container (max-width: 20rem) { .two { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---- 12 targets ---- */
+.tiny-actions { display: flex; gap: 2px; }
+.tiny-actions a { display: inline-grid; place-items: center; width: 16px; height: 16px; color: var(--text-2); }
+.tiny-actions svg { width: 13px; height: 13px; }
+.row-item { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
+.row-item + .row-item { margin-top: var(--s-2); }
+.row-item .rname { min-width: 0; overflow-wrap: anywhere; font-weight: 500; font-size: 0.9375rem; }
+.row-item.roomy { padding-block: var(--s-1); padding-right: var(--s-1); }
+.big-actions { display: flex; gap: var(--s-1); }
+.big-actions .m-btn { color: var(--text-2); }
+.big-actions .m-btn:hover { color: var(--text); }
+.target-guide { outline: 1px dashed var(--line-ui); outline-offset: -1px; }
+
+/* ---- 14 options ---- */
+.wall { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 4px 10px; font-size: 0.8125rem; }
+.wall label { display: flex; gap: 6px; align-items: center; }
+.wall input { margin: 0; width: 13px; height: 13px; }
+.choice { display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-3); border: 1px solid var(--border); border-radius: var(--r-sm); cursor: pointer; transition: border-color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
+.choice + .choice { margin-top: var(--s-2); }
+.choice:hover { border-color: var(--line-ui); }
+.choice:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); }
+.choice input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--primary); flex: none; }
+.choice b { display: block; font-weight: 500; font-size: 0.9375rem; }
+.choice span { font-size: 0.8125rem; color: var(--text-2); }
+.more { margin-top: var(--s-3); }
+.more summary { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap-min); cursor: pointer; color: var(--primary); font-weight: 500; font-size: 0.9375rem; list-style: none; border-radius: var(--r-sm); }
+.more summary::-webkit-details-marker { display: none; }
+.more summary svg { transition: transform var(--dur-2) var(--ease-out); }
+.more[open] summary svg { transform: rotate(90deg); }
+.more .m-list { display: grid; gap: var(--s-1); padding-left: var(--s-1); }
+.more .m-list label { display: flex; gap: var(--s-2); align-items: center; min-height: 40px; font-size: 0.9375rem; }
+.more .m-list input { width: 18px; height: 18px; accent-color: var(--primary); margin: 0; }
+
+/* ---- Footer ---- */
+.site-footer { border-top: 1px solid var(--border); padding-block: var(--s-8); color: var(--text-2); font-size: var(--step--1); }
+.site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-3); }
+.site-footer a { color: var(--text); }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-x-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2ZM22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></symbol>
+  <symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+  <symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01Z"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M10 11v6M14 11v6"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5Z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v5h6"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-triangle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-6.22-8.56"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.64l-19 6.5a.5.5 0 0 0-.03.94l7.93 3.18a2 2 0 0 1 1.11 1.11Z"/><path d="m21.85 2.15-10.94 10.94"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+</svg>
+
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="#top" aria-label="Field guide home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span></span>
+      Field guide
+    </a>
+    <a class="header-link" href="#index">Index</a>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme">
+      <svg class="icon sun" aria-hidden="true"><use href="#i-moon"/></svg>
+      <svg class="icon moon" aria-hidden="true"><use href="#i-sun"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap">
+    <section class="intro" id="top" aria-labelledby="page-title">
+      <h1 id="page-title">Do and don't: 14 interface patterns</h1>
+      <p>Each pair shows the same task twice as a working mini interface. The left side is a mistake we see in real reviews; the right side is the fix and the rule behind it. Several "Do" examples are live, so try them.</p>
+      <ul class="legend" aria-label="Legend">
+        <li class="l-dont"><svg class="icon-16" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't: the pattern to avoid</li>
+        <li class="l-do"><svg class="icon-16" aria-hidden="true"><use href="#i-check-circle"/></svg>Do: the pattern to ship</li>
+      </ul>
+    </section>
+
+    <nav class="index" id="index" aria-labelledby="index-title">
+      <h2 id="index-title">Jump to a pattern</h2>
+      <ol>
+        <li><a href="#p01"><span class="idx-num">01</span><span class="idx-title">Visible labels<span class="idx-law">Recognition over recall</span></span></a></li>
+        <li><a href="#p02"><span class="idx-num">02</span><span class="idx-title">Button hierarchy<span class="idx-law">Von Restorff, Hick's Law</span></span></a></li>
+        <li><a href="#p03"><span class="idx-num">03</span><span class="idx-title">Text contrast<span class="idx-law">WCAG 1.4.3</span></span></a></li>
+        <li><a href="#p04"><span class="idx-num">04</span><span class="idx-title">One icon set<span class="idx-law">Consistency</span></span></a></li>
+        <li><a href="#p05"><span class="idx-num">05</span><span class="idx-title">Left-aligned text<span class="idx-law">Readability</span></span></a></li>
+        <li><a href="#p06"><span class="idx-num">06</span><span class="idx-title">Undo over confirm<span class="idx-law">Forgiveness</span></span></a></li>
+        <li><a href="#p07"><span class="idx-num">07</span><span class="idx-title">Skeleton over spinner<span class="idx-law">Doherty Threshold</span></span></a></li>
+        <li><a href="#p08"><span class="idx-num">08</span><span class="idx-title">Actionable errors<span class="idx-law">Error recovery, Postel's Law</span></span></a></li>
+        <li><a href="#p09"><span class="idx-num">09</span><span class="idx-title">Status beyond colour<span class="idx-law">WCAG 1.4.1</span></span></a></li>
+        <li><a href="#p10"><span class="idx-num">10</span><span class="idx-title">Grouping by spacing<span class="idx-law">Law of Proximity</span></span></a></li>
+        <li><a href="#p11"><span class="idx-num">11</span><span class="idx-title">Specific button verbs<span class="idx-law">Information scent</span></span></a></li>
+        <li><a href="#p12"><span class="idx-num">12</span><span class="idx-title">Target size<span class="idx-law">Fitts's Law, WCAG 2.5.8</span></span></a></li>
+        <li><a href="#p13"><span class="idx-num">13</span><span class="idx-title">Explained, not disabled<span class="idx-law">Visibility of status</span></span></a></li>
+        <li><a href="#p14"><span class="idx-num">14</span><span class="idx-title">Progressive disclosure<span class="idx-law">Hick's Law, Pareto</span></span></a></li>
+      </ol>
+    </nav>
+
+    <div class="lessons">
+
+      <!-- 01 -->
+      <article class="lesson" id="p01" aria-labelledby="p01-t">
+        <header class="lesson-head">
+          <span class="lesson-num">01</span>
+          <h2 id="p01-t">Placeholder as label vs visible label</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Recognition over recall</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>WCAG 3.3.2</span></div>
+          <p class="why"><strong>Why:</strong> placeholders vanish on the first keystroke, so people forget what the field was for and screen readers may skip it.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: placeholder used as the only label">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card bad-ph">
+                <p class="m-title">Invite a teammate</p>
+                <p class="m-sub" style="margin-bottom:var(--s-4)">They get an email with a link.</p>
+                <input class="m-input" placeholder="Name">
+                <input class="m-input" placeholder="Work email" value="ana.lindqvist@">
+                <input class="m-input" placeholder="Role (optional)">
+              </div>
+            </div>
+            <figcaption><strong>Placeholder only.</strong> Once typed into, the second field gives no clue what it wants, and grey placeholder text fails contrast.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: visible labels with hints">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <form class="m-card" onsubmit="return false">
+                <p class="m-title">Invite a teammate</p>
+                <p class="m-sub" style="margin-bottom:var(--s-4)">They get an email with a link.</p>
+                <div class="m-field"><label class="m-label" for="inv-name">Name</label><input class="m-input" id="inv-name" autocomplete="name"></div>
+                <div class="m-field"><label class="m-label" for="inv-email">Work email</label><input class="m-input" id="inv-email" type="email" inputmode="email" autocomplete="email" value="ana.lindqvist@" aria-describedby="inv-email-hint"><span class="m-hint" id="inv-email-hint">We only use it to send this invite.</span></div>
+                <div class="m-field"><label class="m-label" for="inv-role">Role <span class="m-hint">(optional)</span></label><input class="m-input" id="inv-role" placeholder="e.g. Designer"></div>
+              </form>
+            </div>
+            <figcaption><strong>Label above, hint below.</strong> The label stays visible while typing; the placeholder only shows an example.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 02 -->
+      <article class="lesson" id="p02" aria-labelledby="p02-t">
+        <header class="lesson-head">
+          <span class="lesson-num">02</span>
+          <h2 id="p02-t">Five equal buttons vs a clear hierarchy</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Von Restorff effect</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Hick's Law</span></div>
+          <p class="why"><strong>Why:</strong> when everything shouts, nothing stands out; one filled primary tells people what to do next.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: five buttons with equal weight">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card">
+                <p class="m-title">Spring catalogue 2026</p>
+                <p class="m-sub" style="margin-bottom:var(--s-4)">Draft, edited 4 minutes ago</p>
+                <div class="bad-equal">
+                  <button class="m-btn" type="button">Save</button><button class="m-btn" type="button">Publish</button><button class="m-btn" type="button">Preview</button><button class="m-btn" type="button">Duplicate</button><button class="m-btn" type="button">Delete</button>
+                </div>
+              </div>
+            </div>
+            <figcaption><strong>All filled, all equal.</strong> Publish and Delete look the same, so the eye has nowhere to land.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: one primary action">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div class="m-card">
+                <p class="m-title">Spring catalogue 2026</p>
+                <p class="m-sub" style="margin-bottom:var(--s-4)">Draft, edited 4 minutes ago</p>
+                <div class="toolbar-good">
+                  <button class="m-btn ghost icon-only" type="button" aria-label="More actions: duplicate, delete"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+                  <button class="m-btn ghost" type="button"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg>Preview</button>
+                  <span class="spacer"></span>
+                  <button class="m-btn secondary" type="button">Save draft</button>
+                  <button class="m-btn primary" type="button">Publish</button>
+                </div>
+              </div>
+            </div>
+            <figcaption><strong>Primary, secondary, tertiary.</strong> Publish is the only filled button; rare and destructive actions move into the overflow menu.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 03 -->
+      <article class="lesson" id="p03" aria-labelledby="p03-t">
+        <header class="lesson-head">
+          <span class="lesson-num">03</span>
+          <h2 id="p03-t">Low-contrast text vs AA contrast</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>WCAG 1.4.3 Contrast</span></div>
+          <p class="why"><strong>Why:</strong> pale grey on grey looks refined on a studio monitor and disappears on a phone in daylight.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: text below the 4.5 to 1 contrast minimum">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage">
+              <div class="bad-contrast">
+                <p class="visually-hidden">Illustration: the following text is rendered at about 1.6 to 1 contrast, far below the 4.5 to 1 minimum.</p>
+                <p class="m-title">Your trial ends on 2 December</p>
+                <p class="m-sub">Add a payment method to keep your 14 projects and 3 teammates. Nothing is charged until the trial ends.</p>
+                <span class="ratio" aria-hidden="true">About 1.6:1</span>
+              </div>
+            </div>
+            <figcaption><strong>About 1.6:1.</strong> Fails for body text and for anyone with low vision, glare or an older screen.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: text above 4.5 to 1 contrast">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div class="good-contrast">
+                <p class="m-title">Your trial ends on 2 December</p>
+                <p class="m-sub">Add a payment method to keep your 14 projects and 3 teammates. Nothing is charged until the trial ends.</p>
+                <span class="ratio">Body 15:1 · secondary 6.8:1</span>
+              </div>
+            </div>
+            <figcaption><strong>4.5:1 or more.</strong> Quiet hierarchy comes from size and weight, with secondary text still well above the minimum.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 04 -->
+      <article class="lesson" id="p04" aria-labelledby="p04-t">
+        <header class="lesson-head">
+          <span class="lesson-num">04</span>
+          <h2 id="p04-t">Mixed icon styles vs one SVG set</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Consistency</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Aesthetic-usability effect</span></div>
+          <p class="why"><strong>Why:</strong> icons from different families (and emoji, which render differently on every OS) make a product feel assembled, not designed.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: mixed icon styles and emoji-like clip art">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage">
+              <div class="icon-bar bad" aria-hidden="true">
+                <!-- filled, chunky house -->
+                <svg width="34" height="34" viewBox="0 0 34 34"><path d="M3 17 17 4l14 13h-4v13H7V17Z" fill="var(--clip-blue)"/><rect x="14" y="21" width="6" height="9" fill="var(--surface)"/></svg>
+                <!-- hairline outline magnifier, small -->
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="var(--text-2)" stroke-width="1"><circle cx="7" cy="7" r="5.5"/><path d="M11 11l6 6"/></svg>
+                <!-- clip-art star with heavy outline -->
+                <svg width="30" height="30" viewBox="0 0 30 30"><path d="m15 2 4 8.5 9 1-6.8 6.2 2 9.3L15 22l-8.2 5 2-9.3L2 11.5l9-1Z" fill="var(--clip-yellow)" stroke="var(--clip-ink)" stroke-width="2.5" stroke-linejoin="round"/><circle cx="11" cy="12" r="2" fill="var(--surface)"/></svg>
+                <!-- emoji-like face -->
+                <svg width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="13" fill="var(--clip-yellow)"/><circle cx="9.5" cy="11" r="2" fill="var(--clip-ink)"/><circle cx="18.5" cy="11" r="2" fill="var(--clip-ink)"/><path d="M8 17c3 4 9 4 12 0" stroke="var(--clip-ink)" stroke-width="2" fill="none" stroke-linecap="round"/><ellipse cx="7" cy="16" rx="2" ry="1.2" fill="var(--clip-red)" opacity=".5"/></svg>
+                <!-- 3D-ish trash, different perspective -->
+                <svg width="24" height="26" viewBox="0 0 24 26"><path d="M3 7h18l-2 18H5Z" fill="var(--clip-green)"/><path d="M3 7h18l-2 18H5Z" fill="none" stroke="var(--clip-ink)" stroke-width="1.5"/><rect x="1" y="3" width="22" height="4" rx="1" fill="var(--clip-red)"/><path d="M8 11v10M12 11v10M16 11v10" stroke="var(--surface)" stroke-width="2"/></svg>
+              </div>
+            </div>
+            <figcaption><strong>Mixed icon styles and emoji.</strong> Filled, hairline, clip-art and emoji-style faces in five sizes and five colours, with no labels.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: one consistent icon set with labels">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <nav class="icon-bar good" aria-label="Example tab bar">
+                <button class="m-btn" type="button" aria-current="page"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+                <button class="m-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Search</button>
+                <button class="m-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-star"/></svg>Saved</button>
+                <button class="m-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-message"/></svg>Inbox</button>
+                <button class="m-btn" type="button"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Settings</button>
+              </nav>
+            </div>
+            <figcaption><strong>One family, one size, one stroke.</strong> 20px outline icons at 2px stroke, coloured by state, each with a text label.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 05 -->
+      <article class="lesson" id="p05" aria-labelledby="p05-t">
+        <header class="lesson-head">
+          <span class="lesson-num">05</span>
+          <h2 id="p05-t">Centered paragraph vs left aligned</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Readability</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>F-pattern scanning</span></div>
+          <p class="why"><strong>Why:</strong> a ragged left edge makes the eye hunt for the start of every line; keep centring for one or two short lines.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: long centred paragraph">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage">
+              <div class="prose-sample centered">
+                <h3>How refunds work</h3>
+                <p>If a booking is cancelled more than 48 hours before the start time, the full amount goes back to the original card within 5 to 7 working days. Cancellations inside 48 hours are refunded at 50%, unless the venue resells the slot, in which case we refund the rest and email you.</p>
+              </div>
+            </div>
+            <figcaption><strong>Every line starts somewhere new.</strong> Reading speed drops and people skip the important exception at the end.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: left-aligned paragraph">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div class="prose-sample left">
+                <h3>How refunds work</h3>
+                <p>If a booking is cancelled more than 48 hours before the start time, the full amount goes back to the original card within 5 to 7 working days. Cancellations inside 48 hours are refunded at 50%, unless the venue resells the slot, in which case we refund the rest and email you.</p>
+              </div>
+            </div>
+            <figcaption><strong>Left aligned, 45-75 characters a line.</strong> One steady edge to return to; headings may still be centred on marketing pages.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 06 -->
+      <article class="lesson" id="p06" aria-labelledby="p06-t">
+        <header class="lesson-head">
+          <span class="lesson-num">06</span>
+          <h2 id="p06-t">"Are you sure?" modal vs Undo toast</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Forgiveness</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Habituation</span></div>
+          <p class="why"><strong>Why:</strong> people click through confirmations on autopilot; letting them undo is faster and actually catches the mistake.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: blocking confirmation dialog">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage stage-undo" inert>
+              <div class="modal-wrap">
+                <ul class="m-list files">
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Q3 invoice.pdf<span class="fmeta">218 KB</span></span><button class="m-btn icon-only danger" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Brand guidelines v4.pdf<span class="fmeta">3.1 MB</span></span><button class="m-btn icon-only danger" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Venue contract.docx<span class="fmeta">64 KB</span></span><button class="m-btn icon-only danger" type="button"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                </ul>
+                <div class="fake-scrim"></div>
+                <div class="fake-modal">
+                  <p>Are you sure?</p>
+                  <div class="m-row"><button class="m-btn secondary" type="button">Cancel</button><button class="m-btn primary" type="button">OK</button></div>
+                </div>
+              </div>
+            </div>
+            <figcaption><strong>Interrupts every delete.</strong> "Are you sure?" doesn't name the file, and "OK" becomes muscle memory after the third time.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: delete immediately with an undo toast. Interactive.">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do<span class="tag">Try it</span></div>
+            <div class="stage stage-undo" id="undo-demo">
+              <div>
+                <ul class="m-list files" id="undo-list" aria-label="Files">
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Q3 invoice.pdf<span class="fmeta">218 KB</span></span><button class="m-btn icon-only danger" type="button" aria-label="Delete Q3 invoice.pdf"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Brand guidelines v4.pdf<span class="fmeta">3.1 MB</span></span><button class="m-btn icon-only danger" type="button" aria-label="Delete Brand guidelines v4.pdf"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                  <li><svg class="icon ficon" aria-hidden="true"><use href="#i-file"/></svg><span class="fname">Venue contract.docx<span class="fmeta">64 KB</span></span><button class="m-btn icon-only danger" type="button" aria-label="Delete Venue contract.docx"><svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg></button></li>
+                </ul>
+                <div class="files files-empty" id="undo-empty" hidden>
+                  <span>No files left. Deleted files stay in Trash for 30 days.</span>
+                  <button class="m-btn secondary" type="button" id="undo-reset"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>Restore demo files</button>
+                </div>
+              </div>
+              <div class="toast" id="undo-toast" role="status" aria-live="polite" hidden>
+                <span class="t-text" id="undo-text"></span>
+                <button class="m-btn" type="button" id="undo-btn">Undo</button>
+              </div>
+            </div>
+            <figcaption><strong>Act now, undo for 6 seconds.</strong> The toast names the file, Undo puts it back in place and returns focus to it.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 07 -->
+      <article class="lesson" id="p07" aria-labelledby="p07-t">
+        <header class="lesson-head">
+          <span class="lesson-num">07</span>
+          <h2 id="p07-t">Spinner vs skeleton</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Doherty Threshold</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Continuity</span></div>
+          <p class="why"><strong>Why:</strong> a skeleton shows what is coming and where, so the wait feels shorter and nothing jumps when data arrives.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: lone spinner in an empty box">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage">
+              <div class="load-box spinner-box" aria-hidden="true"><span class="spinner"></span></div>
+            </div>
+            <figcaption><strong>A spinner in a void.</strong> No idea what is loading or how long; the layout shifts when the list appears.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: skeleton matching the final layout. Interactive.">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do<span class="tag">Try it</span></div>
+            <div class="stage">
+              <div>
+                <div class="load-box" id="sk-box" aria-busy="true" aria-label="Recent invoices">
+                  <div id="sk-loading">
+                    <div class="inv-row"><span class="sk circle"></span><span><span class="sk line" style="width:70%"></span><span class="sk line short"></span></span><span class="sk amt"></span></div>
+                    <div class="inv-row"><span class="sk circle"></span><span><span class="sk line" style="width:55%"></span><span class="sk line short"></span></span><span class="sk amt"></span></div>
+                    <div class="inv-row"><span class="sk circle"></span><span><span class="sk line" style="width:62%"></span><span class="sk line short"></span></span><span class="sk amt"></span></div>
+                    <span class="visually-hidden">Loading 3 recent invoices</span>
+                  </div>
+                  <div id="sk-loaded" hidden>
+                    <div class="inv-row"><span class="avatar" aria-hidden="true">HW</span><span><span class="who">Halden Works</span><span class="meta" style="display:block">INV-0142 · due 20 Nov</span></span><span class="amt">€4,800.00</span></div>
+                    <div class="inv-row"><span class="avatar" aria-hidden="true">NP</span><span><span class="who">Northlight Paper</span><span class="meta" style="display:block">INV-0141 · paid 14 Nov</span></span><span class="amt">€1,260.00</span></div>
+                    <div class="inv-row"><span class="avatar" aria-hidden="true">OL</span><span><span class="who">Oddlot Records</span><span class="meta" style="display:block">INV-0140 · paid 9 Nov</span></span><span class="amt">€920.50</span></div>
+                  </div>
+                </div>
+                <div class="load-foot">
+                  <span class="m-hint" id="sk-status" role="status">Loading 3 recent invoices</span>
+                  <button class="m-btn secondary" type="button" id="sk-toggle">Show loaded state</button>
+                </div>
+              </div>
+            </div>
+            <figcaption><strong>Shape of the result, right away.</strong> Same rows, same heights; the shimmer stops for people who prefer reduced motion.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 08 -->
+      <article class="lesson" id="p08" aria-labelledby="p08-t">
+        <header class="lesson-head">
+          <span class="lesson-num">08</span>
+          <h2 id="p08-t">Vague error vs actionable error</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Error recovery</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Postel's Law</span></div>
+          <p class="why"><strong>Why:</strong> an error should say what went wrong, where, and how to fix it, without blaming the person.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: vague error message">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card">
+                <div class="bad-banner"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Something went wrong.</div>
+                <div class="m-field"><span class="m-label">Card number</span><input class="m-input" value="" placeholder="Card number"></div>
+                <div class="m-row end" style="margin-top:var(--s-4)"><button class="m-btn primary" type="button">Submit</button></div>
+              </div>
+            </div>
+            <figcaption><strong>No cause, no fix, input wiped.</strong> The person has to guess and retype the whole number.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: specific inline error. Interactive.">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do<span class="tag">Try it</span></div>
+            <div class="stage">
+              <form class="m-card" id="card-form" novalidate>
+                <div class="m-field">
+                  <label class="m-label" for="card">Card number</label>
+                  <input class="m-input" id="card" inputmode="numeric" autocomplete="cc-number" value="4242 4242 4242 424" aria-invalid="true" aria-describedby="card-msg">
+                  <p class="msg error" id="card-msg"><svg class="icon-16" aria-hidden="true"><use href="#i-alert"/></svg><span>This number has 15 digits; cards from this issuer have 16. Check the last group of 4.</span></p>
+                </div>
+                <div class="m-row end" style="margin-top:var(--s-2)"><button class="m-btn primary" type="submit">Pay €48.00</button></div>
+              </form>
+            </div>
+            <figcaption><strong>Where, what, how to fix.</strong> Input is kept, spaces and dashes are accepted, and it re-checks when you leave the field.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 09 -->
+      <article class="lesson" id="p09" aria-labelledby="p09-t">
+        <header class="lesson-head">
+          <span class="lesson-num">09</span>
+          <h2 id="p09-t">Colour-only status vs icon and text</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>WCAG 1.4.1 Use of Color</span></div>
+          <p class="why"><strong>Why:</strong> about 1 in 12 men can't reliably tell red from green; a shape and a word work for everyone.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: status shown by colour only">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage">
+              <div class="m-card">
+                <p class="m-title" style="margin-bottom:var(--s-2)">Deploys</p>
+                <ul class="m-list deploys">
+                  <li><span class="dname">web-app #482</span><span class="cdot ok" role="img" aria-label="Green dot"></span></li>
+                  <li><span class="dname">billing-api #219</span><span class="cdot warn" role="img" aria-label="Yellow dot"></span></li>
+                  <li><span class="dname">search-worker #77</span><span class="cdot bad" role="img" aria-label="Red dot"></span></li>
+                </ul>
+              </div>
+            </div>
+            <figcaption><strong>Dots only.</strong> Green and red look alike to many people and mean nothing to a screen reader.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: status with icon and text">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div class="m-card">
+                <p class="m-title" style="margin-bottom:var(--s-2)">Deploys</p>
+                <ul class="m-list deploys">
+                  <li><span class="dname">web-app #482</span><span class="badge b-ok"><svg aria-hidden="true"><use href="#i-check-circle"/></svg>Live</span></li>
+                  <li><span class="dname">billing-api #219</span><span class="badge b-warn"><svg aria-hidden="true"><use href="#i-loader"/></svg>Building, 2 min left</span></li>
+                  <li><span class="dname">search-worker #77</span><span class="badge b-danger"><svg aria-hidden="true"><use href="#i-triangle"/></svg>Failed at tests</span></li>
+                </ul>
+              </div>
+            </div>
+            <figcaption><strong>Colour + shape + word.</strong> Each status has its own icon and a short, specific label.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 10 -->
+      <article class="lesson" id="p10" aria-labelledby="p10-t">
+        <header class="lesson-head">
+          <span class="lesson-num">10</span>
+          <h2 id="p10-t">Cramped, even spacing vs proximity grouping</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Law of Proximity</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Common Region</span></div>
+          <p class="why"><strong>Why:</strong> people read things that are close together as one group; space inside a group must be smaller than space between groups.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: evenly cramped form">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card cramped">
+                <p class="grp-title">Shipping</p>
+                <div class="c-field"><span class="m-label">Street</span><input class="m-input" value="Rua das Flores 112"></div>
+                <div class="c-field"><span class="m-label">City</span><input class="m-input" value="Porto"></div>
+                <p class="grp-title">Billing</p>
+                <div class="c-field"><span class="m-label">VAT number</span><input class="m-input" value="PT 509 284 117"></div>
+              </div>
+            </div>
+            <figcaption><strong>8px everywhere.</strong> Labels float between fields and the two sections blur into one list.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: grouped by spacing">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <form class="m-card grouped" onsubmit="return false">
+                <fieldset>
+                  <legend>Shipping</legend>
+                  <div class="m-field"><label class="m-label" for="sh-street">Street</label><input class="m-input" id="sh-street" autocomplete="street-address" value="Rua das Flores 112"></div>
+                  <div class="two">
+                    <div class="m-field"><label class="m-label" for="sh-city">City</label><input class="m-input" id="sh-city" autocomplete="address-level2" value="Porto"></div>
+                    <div class="m-field"><label class="m-label" for="sh-zip">Postcode</label><input class="m-input" id="sh-zip" autocomplete="postal-code" value="4050-265"></div>
+                  </div>
+                </fieldset>
+                <fieldset>
+                  <legend>Billing</legend>
+                  <div class="m-field"><label class="m-label" for="bl-vat">VAT number</label><input class="m-input" id="bl-vat" value="PT 509 284 117"></div>
+                </fieldset>
+              </form>
+            </div>
+            <figcaption><strong>4px label-to-field, 12px between fields, 24px between groups.</strong> Fieldsets with legends make the groups explicit.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 11 -->
+      <article class="lesson" id="p11" aria-labelledby="p11-t">
+        <header class="lesson-head">
+          <span class="lesson-num">11</span>
+          <h2 id="p11-t">Generic "Submit" vs a specific verb</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Information scent</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>UX writing</span></div>
+          <p class="why"><strong>Why:</strong> the button label is the last thing read before acting; it should say exactly what will happen.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: generic Submit and Cancel buttons">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card">
+                <p class="m-title">Invoice ready</p>
+                <p class="m-sub" style="margin-bottom:var(--s-5)">INV-0143 · €2,350.00</p>
+                <div class="m-row end"><button class="m-btn secondary" type="button">Cancel</button><button class="m-btn primary" type="button">Submit</button></div>
+              </div>
+            </div>
+            <figcaption><strong>Submit to what?</strong> Does Cancel void the invoice or just close this? People hesitate on both.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: buttons that name the outcome">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div class="m-card">
+                <p class="m-title">Send INV-0143 to Halden Works?</p>
+                <p class="m-sub" style="margin-bottom:var(--s-5)">€2,350.00 · emailed to accounts@haldenworks.pt</p>
+                <div class="m-row end"><button class="m-btn ghost" type="button">Keep editing</button><button class="m-btn primary" type="button"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg>Send invoice</button></div>
+              </div>
+            </div>
+            <figcaption><strong>Verb + object.</strong> "Send invoice" and "Keep editing" can be understood without reading the rest.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 12 -->
+      <article class="lesson" id="p12" aria-labelledby="p12-t">
+        <header class="lesson-head">
+          <span class="lesson-num">12</span>
+          <h2 id="p12-t">Tiny tap targets vs 44px targets</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Fitts's Law</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>WCAG 2.5.8</span></div>
+          <p class="why"><strong>Why:</strong> small, tightly packed targets cause mis-taps; on a row of actions the wrong one is often Delete.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: 16 pixel targets packed together">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div>
+                <div class="row-item"><span class="rname">Autumn lookbook</span><span class="tiny-actions"><a href="#p12"><svg aria-hidden="true"><use href="#i-pencil"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-copy"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-archive"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-trash"/></svg></a></span></div>
+                <div class="row-item"><span class="rname">Press kit 2026</span><span class="tiny-actions"><a href="#p12"><svg aria-hidden="true"><use href="#i-pencil"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-copy"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-archive"/></svg></a><a href="#p12"><svg aria-hidden="true"><use href="#i-trash"/></svg></a></span></div>
+              </div>
+            </div>
+            <figcaption><strong>16px targets, 2px apart.</strong> Below the 24px minimum, unlabeled, and Delete sits next to Archive.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: 44 pixel targets">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <div>
+                <div class="row-item roomy"><span class="rname">Autumn lookbook</span><span class="big-actions">
+                  <button class="m-btn icon-only ghost target-guide" type="button" aria-label="Edit Autumn lookbook"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                  <button class="m-btn icon-only ghost" type="button" aria-label="More actions for Autumn lookbook"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button></span></div>
+                <div class="row-item roomy"><span class="rname">Press kit 2026</span><span class="big-actions">
+                  <button class="m-btn icon-only ghost" type="button" aria-label="Edit Press kit 2026"><svg class="icon" aria-hidden="true"><use href="#i-pencil"/></svg></button>
+                  <button class="m-btn icon-only ghost" type="button" aria-label="More actions for Press kit 2026"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button></span></div>
+              </div>
+            </div>
+            <figcaption><strong>44 x 44px, the dashed box shows the hit area.</strong> The common action stays visible; the rest, including Delete, live in a menu.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 13 -->
+      <article class="lesson" id="p13" aria-labelledby="p13-t">
+        <header class="lesson-head">
+          <span class="lesson-num">13</span>
+          <h2 id="p13-t">Silent disabled button vs inline explanation</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Visibility of system status</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Feedback</span></div>
+          <p class="why"><strong>Why:</strong> a greyed-out button can't be focused or explained, so people don't know what's missing.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: disabled button with no reason">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card">
+                <div class="m-field"><span class="m-label">Post title</span><input class="m-input" value=""></div>
+                <div class="m-field"><span class="m-label">Cover image</span><input class="m-input" value="studio-tour.jpg"></div>
+                <div class="m-row end" style="margin-top:var(--s-4)"><button class="m-btn primary" type="button" disabled>Publish post</button></div>
+              </div>
+            </div>
+            <figcaption><strong>Disabled, no clue why.</strong> The button looks broken; keyboard users can't even reach it to find out.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: enabled button that explains what is missing. Interactive.">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do<span class="tag">Try it</span></div>
+            <div class="stage">
+              <form class="m-card" id="pub-form" novalidate>
+                <div class="m-field"><label class="m-label" for="pub-title">Post title</label><input class="m-input" id="pub-title" aria-describedby="pub-msg"></div>
+                <div class="m-field"><label class="m-label" for="pub-img">Cover image</label><input class="m-input" id="pub-img" value="studio-tour.jpg"></div>
+                <p class="msg" id="pub-msg" style="margin:var(--s-3) 0 0"><svg class="icon-16" aria-hidden="true"><use href="#i-info"/></svg><span>Add a title to publish. Everything else is ready.</span></p>
+                <div class="m-row end" style="margin-top:var(--s-3)"><button class="m-btn primary" type="submit" id="pub-btn">Publish post</button></div>
+              </form>
+            </div>
+            <figcaption><strong>Stays enabled, says what's missing.</strong> Pressing it moves focus to the empty field with the reason attached.</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+      <!-- 14 -->
+      <article class="lesson" id="p14" aria-labelledby="p14-t">
+        <header class="lesson-head">
+          <span class="lesson-num">14</span>
+          <h2 id="p14-t">Wall of options vs progressive disclosure</h2>
+          <div class="lesson-meta"><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Hick's Law</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Progressive disclosure</span><span class="law"><svg aria-hidden="true"><use href="#i-book"/></svg>Pareto principle</span></div>
+          <p class="why"><strong>Why:</strong> every extra option slows the decision; show the few choices most people need and keep the rest one click away.</p>
+        </header>
+        <div class="pair">
+          <figure class="panel dont" aria-label="Bad example: twelve sharing options at once">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-x-circle"/></svg>Don't</div>
+            <div class="stage" inert>
+              <div class="m-card">
+                <p class="m-title" style="margin-bottom:var(--s-3)">Share "Q4 plan"</p>
+                <div class="wall">
+                  <label><input type="checkbox" checked>Public link</label><label><input type="checkbox">Team only</label><label><input type="checkbox" checked>Allow comments</label>
+                  <label><input type="checkbox">Allow download</label><label><input type="checkbox">Expire link</label><label><input type="checkbox">Password</label>
+                  <label><input type="checkbox" checked>Notify owner</label><label><input type="checkbox">Watermark</label><label><input type="checkbox">Track views</label>
+                  <label><input type="checkbox">Allow copy</label><label><input type="checkbox">Index in search</label><label><input type="checkbox">Guests can invite</label>
+                </div>
+              </div>
+            </div>
+            <figcaption><strong>12 equal checkboxes.</strong> Conflicting combinations (public link plus team only) and no sense of what matters.</figcaption>
+          </figure>
+          <figure class="panel do" aria-label="Good example: three main choices with advanced options collapsed">
+            <div class="panel-head"><svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>Do</div>
+            <div class="stage">
+              <form class="m-card" onsubmit="return false">
+                <fieldset style="border:0;margin:0;padding:0">
+                  <legend class="m-title" style="margin-bottom:var(--s-3)">Who can open "Q4 plan"?</legend>
+                  <label class="choice"><input type="radio" name="share" checked><span><b>Only your team</b><span>12 people at Halden Works</span></span></label>
+                  <label class="choice"><input type="radio" name="share"><span><b>Anyone with the link</b><span>No sign-in needed</span></span></label>
+                  <label class="choice"><input type="radio" name="share"><span><b>Only you</b><span>Private draft</span></span></label>
+                </fieldset>
+                <details class="more">
+                  <summary><svg class="icon-16" aria-hidden="true"><use href="#i-chevron-right"/></svg>More options (4)</summary>
+                  <ul class="m-list">
+                    <li><label><input type="checkbox" checked>Allow comments</label></li>
+                    <li><label><input type="checkbox">Allow download</label></li>
+                    <li><label><input type="checkbox">Link expires after 30 days</label></li>
+                    <li><label><input type="checkbox">Require a password</label></li>
+                  </ul>
+                </details>
+              </form>
+            </div>
+            <figcaption><strong>One decision first.</strong> Three mutually exclusive choices; the rare settings wait behind "More options".</figcaption>
+          </figure>
+        </div>
+        <a class="back" href="#index"><svg class="icon-16" aria-hidden="true"><use href="#i-arrow-up"/></svg>Back to index</a>
+      </article>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <span>Field guide · 14 patterns · updated 17 November 2026</span>
+    <a href="#top">Back to top</a>
+  </div>
+</footer>
+
+<script>
+(function () {
+  var root = document.documentElement;
+  var mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+  /* Theme toggle */
+  var toggle = document.querySelector('.theme-toggle');
+  function effective() { return root.dataset.theme || (mq.matches ? 'dark' : 'light'); }
+  function syncLabel() { toggle.setAttribute('aria-label', effective() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  toggle.addEventListener('click', function () { root.dataset.theme = effective() === 'dark' ? 'light' : 'dark'; syncLabel(); });
+  mq.addEventListener('change', syncLabel);
+  syncLabel();
+
+  /* 06 Undo toast */
+  var list = document.getElementById('undo-list');
+  var empty = document.getElementById('undo-empty');
+  var toast = document.getElementById('undo-toast');
+  var toastText = document.getElementById('undo-text');
+  var undoBtn = document.getElementById('undo-btn');
+  var initial = list.innerHTML;
+  var last = null, timer = null;
+  function syncEmpty() { var none = list.children.length === 0; list.hidden = none; empty.hidden = !none; }
+  function hideToast() { toast.hidden = true; last = null; clearTimeout(timer); }
+  list.addEventListener('click', function (e) {
+    var btn = e.target.closest('button'); if (!btn) return;
+    var li = btn.closest('li');
+    var items = Array.prototype.slice.call(list.children);
+    var idx = items.indexOf(li);
+    var name = li.querySelector('.fname').firstChild.textContent.trim();
+    li.remove();
+    last = { el: li, index: idx };
+    toastText.textContent = 'Deleted "' + name + '"';
+    toast.hidden = false;
+    clearTimeout(timer);
+    timer = setTimeout(hideToast, 6000);
+    syncEmpty();
+    var next = list.children[Math.min(idx, list.children.length - 1)];
+    (next ? next.querySelector('button') : undoBtn).focus();
+  });
+  undoBtn.addEventListener('click', function () {
+    if (!last) return;
+    var ref = list.children[last.index] || null;
+    list.insertBefore(last.el, ref);
+    var restored = last.el;
+    hideToast();
+    syncEmpty();
+    restored.querySelector('button').focus();
+  });
+  document.getElementById('undo-reset').addEventListener('click', function () {
+    list.innerHTML = initial; hideToast(); syncEmpty(); list.querySelector('button').focus();
+  });
+
+  /* 07 Skeleton toggle */
+  var skBox = document.getElementById('sk-box');
+  var skLoading = document.getElementById('sk-loading');
+  var skLoaded = document.getElementById('sk-loaded');
+  var skStatus = document.getElementById('sk-status');
+  var skToggle = document.getElementById('sk-toggle');
+  skToggle.addEventListener('click', function () {
+    var loading = skLoaded.hidden;
+    skLoading.hidden = loading; skLoaded.hidden = !loading;
+    skBox.setAttribute('aria-busy', String(!loading));
+    skStatus.textContent = loading ? '3 invoices loaded' : 'Loading 3 recent invoices';
+    skToggle.textContent = loading ? 'Show loading state' : 'Show loaded state';
+  });
+
+  /* 08 Card validation (on blur + submit, accepts spaces and dashes) */
+  var card = document.getElementById('card');
+  var cardMsg = document.getElementById('card-msg');
+  function checkCard() {
+    var digits = card.value.replace(/[\s-]/g, '');
+    var ok = /^\d{16}$/.test(digits);
+    card.setAttribute('aria-invalid', String(!ok));
+    cardMsg.className = 'msg ' + (ok ? 'ok' : 'error');
+    cardMsg.querySelector('use').setAttribute('href', ok ? '#i-check-circle' : '#i-alert');
+    cardMsg.querySelector('span').textContent = ok
+      ? 'Card number looks right.'
+      : (/\D/.test(digits)
+          ? 'Use digits only. Spaces and dashes are fine.'
+          : 'This number has ' + digits.length + ' digit' + (digits.length === 1 ? '' : 's') + '; cards from this issuer have 16. Check the last group of 4.');
+    return ok;
+  }
+  card.addEventListener('blur', checkCard);
+  document.getElementById('card-form').addEventListener('submit', function (e) {
+    e.preventDefault(); if (!checkCard()) card.focus();
+  });
+
+  /* 13 Enabled button that explains */
+  var pubTitle = document.getElementById('pub-title');
+  var pubMsg = document.getElementById('pub-msg');
+  var pubBtn = document.getElementById('pub-btn');
+  function setPub(kind, text, icon) {
+    pubMsg.className = 'msg' + (kind ? ' ' + kind : '');
+    pubMsg.querySelector('use').setAttribute('href', icon);
+    pubMsg.querySelector('span').textContent = text;
+  }
+  pubTitle.addEventListener('input', function () {
+    if (pubTitle.value.trim()) { pubTitle.removeAttribute('aria-invalid'); setPub('', 'Ready to publish.', '#i-check-circle'); }
+  });
+  document.getElementById('pub-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    if (!pubTitle.value.trim()) {
+      pubTitle.setAttribute('aria-invalid', 'true');
+      setPub('error', 'Add a title to publish. Everything else is ready.', '#i-alert');
+      pubTitle.focus();
+      return;
+    }
+    pubBtn.setAttribute('aria-busy', 'true'); pubBtn.textContent = 'Publishing...';
+    setTimeout(function () {
+      pubBtn.removeAttribute('aria-busy'); pubBtn.textContent = 'Publish post';
+      setPub('ok', 'Published "' + pubTitle.value.trim() + '" just now.', '#i-check-circle');
+    }, 700);
+  });
+})();
+</script>
+</body>
+</html>

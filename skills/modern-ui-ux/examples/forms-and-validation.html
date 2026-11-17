@@ -1,0 +1,1264 @@
+<!doctype html>
+<!--
+PURPOSE: Reference checkout / sign-up flow for a fictional plant subscription ("Fernwood").
+  A quiet, trustworthy multi-step form (Account -> Details -> Payment -> Done) beside an order
+  summary. Everything works end to end with ~350 lines of vanilla JS: validation, formatting,
+  error summary, loading state and a focused success panel.
+LAWS & PRINCIPLES DEMONSTRATED:
+  - Goal-Gradient Effect: stepper + "Step 2 of 3" + a progress bar that starts with a head start and visibly advances.
+  - Chunking / Miller's Law: 12 inputs split into 3 short steps of 2-6 fields, address fields grouped.
+  - Postel's Law: phone, card number and expiry accept spaces, dashes, brackets, "0828", "08/28", "8/2028" and are normalised for the user.
+  - Hick's Law: 3 delivery options only, as large radio cards with price and timing on the card.
+  - Fitts's Law: full-width primary button on mobile, labels and whole radio cards are click targets, 44px+ controls.
+  - Jakob's Law: familiar checkout layout (form left, summary right; collapsible summary on mobile).
+  - Peak-End Rule: the success panel is calm and specific (order number, date, next action) and receives focus.
+  - Doherty Threshold: "Placing order..." loading state with spinner and aria-busy appears instantly.
+  - Error prevention + recovery (Nielsen): blur validation, live password checklist, error summary with links to each field.
+  - WCAG 2.2: 3.3.7 redundant entry avoided, 3.3.8 accessible authentication (paste allowed, passkey, no CAPTCHA), 2.5.8 target size.
+PATTERNS TO COPY:
+  - Field anatomy: <label> -> help text -> input -> error, wired with aria-describedby (help + error ids) and aria-invalid.
+  - Validate on blur, then re-validate on input only for fields that already errored, so errors clear the moment they are fixed.
+  - Error summary: role="alert", tabindex="-1", receives focus on submit, each item is a link that focuses its field.
+  - Show/Hide password as a toggle button with aria-pressed (stable name, changing state).
+  - Control choice: role="switch" for immediate settings, unchecked checkbox for consent, fieldset/legend radio cards for exclusive options.
+  - Submit button never disabled for validation; aria-busy + spinner + text only while submitting.
+  - Order summary as <details> on mobile, always-open card on desktop.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout - Fernwood</title>
+<meta name="description" content="Reference multi-step checkout form with accessible inline validation, flexible input formats and a passkey option.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Inter+Tight:wght@500..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ===================== Page tokens ===================== */
+:root {
+  --hue: 158;                               /* deep fern green: calm, trustworthy */
+  --primary:       oklch(46% 0.10 var(--hue));
+  --primary-hover: oklch(40% 0.10 var(--hue));
+  --primary-soft:  oklch(96% 0.025 var(--hue));
+  --field-border:  var(--n-500);            /* >= 3:1 against --surface (WCAG 1.4.11) */
+  --field-bg:      var(--surface);
+  --ok-text:     oklch(44% 0.11 150);
+  --ok-soft:     oklch(96% 0.03 150);
+  --danger-text: oklch(49% 0.19 27);
+  --danger-soft: oklch(97% 0.02 27);
+  --danger-line: oklch(55% 0.20 27);
+  --info-text:   oklch(46% 0.12 240);
+  --note-bg:     oklch(97% 0.01 240);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --primary:       oklch(78% 0.10 var(--hue));
+    --primary-hover: oklch(84% 0.09 var(--hue));
+    --primary-soft:  oklch(29% 0.04 var(--hue));
+    --field-border:  oklch(58% 0.014 var(--hue));
+    --field-bg:      oklch(17% 0.010 var(--hue));
+    --ok-text:     oklch(80% 0.13 150);
+    --ok-soft:     oklch(27% 0.04 150);
+    --danger-text: oklch(76% 0.13 27);
+    --danger-soft: oklch(26% 0.05 27);
+    --danger-line: oklch(70% 0.16 27);
+    --info-text:   oklch(78% 0.10 240);
+    --note-bg:     oklch(24% 0.02 240);
+  }
+}
+:root[data-theme="dark"] {
+  --primary:       oklch(78% 0.10 var(--hue));
+  --primary-hover: oklch(84% 0.09 var(--hue));
+  --primary-soft:  oklch(29% 0.04 var(--hue));
+  --field-border:  oklch(58% 0.014 var(--hue));
+  --field-bg:      oklch(17% 0.010 var(--hue));
+  --ok-text:     oklch(80% 0.13 150);
+  --ok-soft:     oklch(27% 0.04 150);
+  --danger-text: oklch(76% 0.13 27);
+  --danger-soft: oklch(26% 0.05 27);
+  --danger-line: oklch(70% 0.16 27);
+  --info-text:   oklch(78% 0.10 240);
+  --note-bg:     oklch(24% 0.02 240);
+}
+
+/* ===================== Base ===================== */
+:root[data-theme="light"] { color-scheme: light; }   /* native controls follow the chosen theme */
+:root[data-theme="dark"] { color-scheme: dark; }
+[hidden] { display: none !important; }
+body { min-height: 100vh; }
+a { color: var(--primary); text-underline-offset: 3px; }
+a:hover { color: var(--primary-hover); }
+.icon { width: 20px; height: 20px; flex: none; }
+.icon-16 { width: 16px; height: 16px; flex: none; }
+.icon-24 { width: 24px; height: 24px; flex: none; }
+
+/* ===================== Header ===================== */
+.site-header {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-4);
+  max-width: 1120px; margin: 0 auto; padding: var(--s-4) var(--gutter);
+  border-bottom: 1px solid var(--border);
+}
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text); text-decoration: none;
+  font: 650 var(--step-1)/1 var(--font-display); letter-spacing: -0.02em; min-height: var(--tap-min); }
+.brand-mark { display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-md);
+  background: var(--primary); color: var(--on-primary); }
+.brand:hover { color: var(--text); }
+.header-right { display: flex; align-items: center; gap: var(--s-3); }
+.secure { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text-2); font-size: var(--step--1); }
+.icon-btn {
+  display: inline-grid; place-items: center; width: var(--tap-min); height: var(--tap-min);
+  border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); color: var(--text);
+  cursor: pointer; transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.icon-btn:hover { background: var(--surface-2); border-color: var(--border-strong); }
+.icon-btn:active { transform: scale(0.96); }
+.theme-toggle .moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .sun { display: none; }
+  :root:not([data-theme="light"]) .theme-toggle .moon { display: block; }
+}
+@media (max-width: 30rem) { .secure span { display: none; } }
+
+/* ===================== Layout ===================== */
+.checkout {
+  max-width: 1120px; margin: 0 auto; padding: var(--s-8) var(--gutter) var(--s-16);
+  display: grid; gap: var(--s-6); grid-template-columns: minmax(0, 1fr); align-items: start;
+}
+@media (min-width: 60rem) {
+  .checkout { grid-template-columns: minmax(0, 1fr) 360px; gap: var(--s-12); padding-top: var(--s-12); }
+  .summary { grid-column: 2; grid-row: 1; position: sticky; top: var(--s-6); }
+  .flow { grid-column: 1; grid-row: 1; }
+}
+.flow { container-type: inline-size; min-width: 0; max-width: 38rem; }
+
+/* ===================== Order summary ===================== */
+.summary {
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+.summary > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; gap: var(--s-3);
+  min-height: 56px; padding: var(--s-3) var(--s-4); border-radius: var(--r-lg);
+}
+.summary > summary::-webkit-details-marker { display: none; }
+.summary > summary:hover { background: var(--surface-2); }
+.summary > summary .chev { transition: transform var(--dur-2) var(--ease-out); color: var(--text-2); }
+.summary[open] > summary .chev { transform: rotate(180deg); }
+.summary > summary .sum-total { margin-left: auto; font-weight: 650; }
+.summary[open] > summary { border-bottom: 1px solid var(--border); border-radius: var(--r-lg) var(--r-lg) 0 0; }
+.summary-body { padding: var(--s-5); display: grid; gap: var(--s-5); }
+.summary-title { font: 650 var(--step-1)/1.2 var(--font-display); }
+@media (min-width: 60rem) {
+  .summary > summary { display: none; }            /* desktop: always-open card, no toggle */
+  .summary-body { padding: var(--s-6); }
+}
+@media (max-width: 59.99rem) { .summary-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+
+.plan { display: flex; gap: var(--s-4); align-items: flex-start; }
+.plan-art {
+  width: 64px; height: 64px; flex: none; border-radius: var(--r-md); display: grid; place-items: center;
+  background: var(--primary-soft); color: var(--primary); border: 1px solid var(--border);
+}
+.plan-art svg { width: 30px; height: 30px; }
+.plan h3 { font-size: var(--step-0); letter-spacing: -0.01em; }
+.plan p { margin: var(--s-1) 0 0; color: var(--text-2); font-size: var(--step--1); }
+.plan-items { margin: var(--s-2) 0 0; padding: 0; list-style: none; color: var(--text-2); font-size: var(--step--1); }
+.plan-items li { display: flex; gap: var(--s-2); align-items: center; }
+.lines { margin: 0; display: grid; gap: var(--s-2); font-variant-numeric: tabular-nums; }
+.lines div { display: flex; justify-content: space-between; gap: var(--s-4); }
+.lines dt { color: var(--text-2); }
+.lines dd { margin: 0; }
+.lines .total { border-top: 1px solid var(--border); padding-top: var(--s-3); margin-top: var(--s-1); font-weight: 650; font-size: var(--step-1); }
+.lines .total dt { color: var(--text); }
+.per { font-size: var(--step--1); color: var(--text-2); font-weight: 400; }
+.trust { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); font-size: var(--step--1); color: var(--text-2); }
+.trust li { display: flex; gap: var(--s-2); align-items: flex-start; }
+.trust svg { color: var(--primary); margin-top: 2px; }
+
+/* ===================== Stepper (Goal-gradient) ===================== */
+.progress-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s-4); margin-bottom: var(--s-3); }
+.progress-head h1 { font: 650 var(--step-3)/1.1 var(--font-display); letter-spacing: -0.025em; }
+.step-count { color: var(--text-2); font-size: var(--step--1); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.bar { height: 6px; border-radius: var(--r-full); background: var(--surface-2); overflow: hidden; border: 1px solid var(--border); }
+.bar span { display: block; height: 100%; width: var(--p, 15%); background: var(--primary); border-radius: inherit;
+  transition: width var(--dur-4) var(--ease-out); }
+.stepper { list-style: none; margin: var(--s-4) 0 var(--s-8); padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s-2); }
+.stepper li { min-width: 0; }
+.step-btn {
+  display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: var(--tap-min); padding: var(--s-1) var(--s-2) var(--s-1) 0;
+  background: none; border: 0; text-align: left; color: var(--text-2); border-radius: var(--r-sm); font-size: var(--step--1);
+}
+button.step-btn { cursor: pointer; }
+button.step-btn:hover .step-name { text-decoration: underline; text-underline-offset: 3px; }
+.step-dot {
+  width: 28px; height: 28px; flex: none; border-radius: var(--r-full); display: grid; place-items: center;
+  border: 1.5px solid var(--field-border); font-weight: 600; font-variant-numeric: tabular-nums; background: var(--surface);
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out);
+}
+.step-text { display: grid; min-width: 0; line-height: 1.25; }
+.step-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step-state { font-size: 0.78rem; color: var(--text-2); }
+.stepper [aria-current="step"] .step-dot { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.stepper .is-done .step-dot { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.stepper .is-done .step-state { color: var(--ok-text); }
+@container (max-width: 32rem) {
+  .step-state { display: none; }
+  .stepper .step-name { font-size: 0.8rem; }
+  .step-btn { flex-direction: column; align-items: flex-start; gap: var(--s-1); }
+}
+
+/* ===================== Error summary ===================== */
+.error-summary {
+  border: 1px solid var(--danger-line); border-left-width: 4px; background: var(--danger-soft);
+  border-radius: var(--r-md); padding: var(--s-4) var(--s-5); margin-bottom: var(--s-6);
+}
+.error-summary:focus-visible { outline: 3px solid var(--danger-line); outline-offset: 3px; }
+.error-summary h2 { display: flex; gap: var(--s-2); align-items: center; font-size: var(--step-0); color: var(--danger-text); letter-spacing: -0.01em; }
+.error-summary ul { margin: var(--s-2) 0 0; padding-left: calc(20px + var(--s-2)); display: grid; gap: var(--s-1); }
+.error-summary a { color: var(--danger-text); font-weight: 500; }
+.error-summary li { padding: 2px 0; }
+
+/* ===================== Panels & fields ===================== */
+.panel h2.panel-title { font: 650 var(--step-2)/1.15 var(--font-display); letter-spacing: -0.02em; outline: none; }
+.panel h2.panel-title:focus { outline: none; }   /* receives programmatic focus only; not a control */
+.panel-lede { margin: var(--s-2) 0 var(--s-6); color: var(--text-2); max-width: var(--measure); }
+.req-note { font-size: var(--step--1); color: var(--text-2); margin: 0 0 var(--s-5); }
+.stack { display: grid; gap: var(--s-5); }
+.row-2 { display: grid; gap: var(--s-5); grid-template-columns: minmax(0, 1fr); align-items: start; }
+@container (min-width: 30rem) { .row-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .row-2.short-first { grid-template-columns: minmax(0, 10rem) minmax(0, 1fr); } }
+
+.field { display: grid; gap: var(--s-1); min-width: 0; align-content: start; }
+.field > label, .label { font-weight: 600; font-size: var(--step-0); }
+.opt { font-weight: 400; color: var(--text-2); }
+.help { margin: 0; color: var(--text-2); font-size: var(--step--1); max-width: var(--measure); }
+.control { position: relative; display: flex; align-items: stretch; margin-top: var(--s-1); }
+.input {
+  width: 100%; min-width: 0; min-height: 48px; padding: var(--s-3) var(--s-4); background: var(--field-bg);
+  border: 1px solid var(--field-border); border-radius: var(--r-md); font-size: var(--step-0);
+  transition: border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.input::placeholder { color: var(--text-2); opacity: 0.8; }
+.input:hover { border-color: var(--text-2); }
+.input:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--focus-ring); }
+.input[aria-invalid="true"] { border-color: var(--danger-line); border-width: 2px; padding: calc(var(--s-3) - 1px) calc(var(--s-4) - 1px); }
+.input[aria-invalid="true"]:focus-visible { box-shadow: 0 0 0 3px oklch(55% 0.2 27 / 0.3); }
+.input.mono { font-family: var(--font-mono); font-size: 0.98rem; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.input.has-suffix { padding-right: 7.5rem; }
+.field-error {
+  display: flex; gap: var(--s-2); align-items: flex-start; margin: var(--s-1) 0 0; color: var(--danger-text);
+  font-size: var(--step--1); font-weight: 500; max-width: var(--measure);
+}
+.field-error svg { margin-top: 1px; }
+.field-error[hidden] { display: none; }
+
+/* Password */
+.pw-toggle {
+  position: absolute; right: 4px; top: 4px; bottom: 4px; display: inline-flex; align-items: center; gap: var(--s-2);
+  padding: 0 var(--s-3); border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font-weight: 500;
+  font-size: var(--step--1); cursor: pointer; min-width: var(--tap-min);
+}
+.pw-toggle:hover { background: var(--surface-2); }
+.pw-toggle[aria-pressed="true"] { background: var(--primary-soft); color: var(--text); }
+.pw-toggle .eye-off { display: none; }
+.pw-toggle[aria-pressed="true"] .eye { display: none; }
+.pw-toggle[aria-pressed="true"] .eye-off { display: block; }
+.rules { list-style: none; margin: var(--s-2) 0 0; padding: 0; display: grid; gap: var(--s-1); font-size: var(--step--1); color: var(--text-2); }
+.rules li { display: flex; align-items: center; gap: var(--s-2); }
+.rules .met { color: var(--ok-text); }
+.rules .i-met { display: none; }
+.rules .met .i-met { display: block; }
+.rules .met .i-todo { display: none; }
+
+.alt-auth {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4); border-radius: var(--r-md);
+  border: 1px dashed var(--border-strong); background: var(--bg);
+}
+.alt-auth p { margin: 0; flex: 1 1 16rem; font-size: var(--step--1); color: var(--text-2); }
+.passkey-ready {
+  display: flex; gap: var(--s-3); align-items: flex-start; padding: var(--s-4); border-radius: var(--r-md);
+  background: var(--ok-soft); border: 1px solid var(--border); color: var(--text);
+}
+.passkey-ready svg { color: var(--ok-text); margin-top: 2px; }
+.passkey-ready strong { display: block; }
+.passkey-ready p { margin: var(--s-1) 0 0; font-size: var(--step--1); color: var(--text-2); }
+.linkish { background: none; border: 0; padding: var(--s-2) 0; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-weight: 500; min-height: var(--tap-min); }
+.linkish:hover { color: var(--primary-hover); }
+
+/* Card brand badge */
+.brand-chip {
+  position: absolute; right: var(--s-2); top: 50%; translate: 0 -50%; display: inline-flex; align-items: center; gap: var(--s-1);
+  padding: 2px var(--s-2); border-radius: var(--r-sm); border: 1px solid var(--border); background: var(--surface-2);
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); pointer-events: none;
+}
+.brand-chip.known { color: var(--text); border-color: var(--field-border); }
+
+/* OTP reveal */
+.inline-action { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-4); align-items: center; }
+
+/* Control captions: explain WHY this control */
+.why {
+  display: flex; gap: var(--s-2); align-items: flex-start; margin: var(--s-2) 0 0; padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-sm); background: var(--note-bg); color: var(--text-2); font-size: 0.8125rem; line-height: 1.45;
+}
+.why svg { color: var(--info-text); margin-top: 1px; }
+.why b { color: var(--text); font-weight: 600; }
+
+/* Radio cards */
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend { padding: 0; font-weight: 600; margin-bottom: var(--s-1); }
+.radio-cards { display: grid; gap: var(--s-3); margin-top: var(--s-3); grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 34rem) { .radio-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 33.99rem) {   /* narrow: compact row cards, icon | text | price */
+  .radio-card { grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--s-3); row-gap: 0; align-items: center; }
+  .radio-card .rc-icon { grid-row: 1 / span 2; }
+  .radio-card .rc-meta { grid-column: 2; }
+  .radio-card .rc-price { grid-column: 3; grid-row: 1 / span 2; }
+  .radio-cards .radio-card .rc-check { top: 50%; translate: 0 -50%; }
+}
+.radio-card {
+  position: relative; display: grid; gap: var(--s-1); align-content: start; padding: var(--s-4); padding-right: var(--s-10);
+  border: 1px solid var(--field-border); border-radius: var(--r-md); background: var(--field-bg); cursor: pointer; min-height: var(--tap-min);
+  transition: border-color var(--dur-2) var(--ease-out), background var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
+}
+.radio-card:hover { border-color: var(--text-2); }
+.radio-card input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.radio-card .rc-icon { color: var(--text-2); }
+.radio-card .rc-title { font-weight: 600; }
+.radio-card .rc-meta { font-size: var(--step--1); color: var(--text-2); }
+.radio-card .rc-price { font-weight: 600; font-variant-numeric: tabular-nums; }
+.radio-card .rc-check {
+  position: absolute; top: var(--s-3); right: var(--s-3); width: 22px; height: 22px; border-radius: var(--r-full);
+  border: 1.5px solid var(--field-border); display: grid; place-items: center; color: transparent; background: var(--surface);
+}
+.radio-card:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); background: var(--primary-soft); }
+.radio-card:has(input:checked) .rc-check { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.radio-card:has(input:checked) .rc-icon { color: var(--primary); }
+.radio-card:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Switch */
+.setting { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); padding: var(--s-3) 0; }
+.setting-text { min-width: 0; }
+.setting-text .label, .setting-text .help { display: block; }
+.setting-text .help { margin-top: 2px; }
+.switch {
+  flex: none; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap-min); min-width: var(--tap-min);
+  padding: 0 var(--s-1); border: 0; background: none; cursor: pointer; border-radius: var(--r-full); color: var(--text-2); font-size: var(--step--1); font-weight: 500;
+}
+.switch .track {
+  position: relative; width: 44px; height: 26px; border-radius: var(--r-full); background: var(--n-500);
+  transition: background var(--dur-2) var(--ease-out);
+}
+.switch .thumb {
+  position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: var(--r-full); background: #fff;
+  box-shadow: var(--shadow-1); transition: transform var(--dur-2) var(--ease-out); display: grid; place-items: center; color: var(--primary);
+}
+.switch .thumb svg { width: 12px; height: 12px; opacity: 0; transition: opacity var(--dur-1); }
+.switch[aria-checked="true"] .track { background: var(--primary); }
+.switch[aria-checked="true"] .thumb { transform: translateX(18px); }
+.switch[aria-checked="true"] .thumb svg { opacity: 1; }
+:root[data-theme="dark"] .switch .thumb { background: var(--n-50); color: var(--n-950); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .switch .thumb { background: var(--n-50); color: var(--n-950); } }
+.switch:focus-visible { outline-offset: 0; }
+.saved { font-size: var(--step--1); color: var(--ok-text); display: inline-flex; gap: var(--s-1); align-items: center; min-height: 1.5em; }
+
+/* Checkbox */
+.check { display: flex; gap: var(--s-3); align-items: flex-start; cursor: pointer; padding: var(--s-2) 0; min-height: var(--tap-min); }
+.check input { width: 22px; height: 22px; margin: 1px 0 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+.check input[aria-invalid="true"] { outline: 2px solid var(--danger-line); outline-offset: 2px; }
+.check span { min-width: 0; }
+.check small { display: block; color: var(--text-2); font-size: var(--step--1); margin-top: 2px; }
+
+.divider { border: 0; border-top: 1px solid var(--border); margin: var(--s-2) 0; }
+.section-label { font: 600 var(--step--1)/1.2 var(--font-sans); letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-2); }
+
+/* ===================== Buttons ===================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2); min-height: 48px; padding: 0 var(--s-5);
+  border-radius: var(--r-md); border: 1px solid transparent; font-weight: 600; cursor: pointer; text-decoration: none; white-space: nowrap;
+  transition: background var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.btn:active { transform: scale(0.98); }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary-hover); color: var(--on-primary); }
+.btn-secondary { background: var(--surface); color: var(--text); border-color: var(--field-border); }
+.btn-secondary:hover { background: var(--surface-2); color: var(--text); }
+.btn-ghost { background: transparent; color: var(--text); }
+.btn-ghost:hover { background: var(--surface-2); }
+.btn[disabled], .btn[aria-disabled="true"]:not([aria-busy="true"]) { opacity: 0.5; cursor: not-allowed; }
+.btn[aria-busy="true"] { cursor: progress; opacity: 0.85; }
+.btn[aria-busy="true"]:active { transform: none; }
+.spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin 700ms linear infinite; display: none; }
+.btn[aria-busy="true"] .spinner { display: block; }
+.btn[aria-busy="true"] .btn-icon { display: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; margin-top: var(--s-8); padding-top: var(--s-6); border-top: 1px solid var(--border); }
+.actions .btn-primary { margin-left: auto; }
+@container (max-width: 30rem) {
+  .actions { flex-direction: column-reverse; align-items: stretch; }
+  .actions .btn { width: 100%; }
+}
+.fine { font-size: var(--step--1); color: var(--text-2); margin: var(--s-3) 0 0; }
+
+/* ===================== Success ===================== */
+.done-badge { width: 56px; height: 56px; border-radius: var(--r-full); display: grid; place-items: center; background: var(--ok-soft); color: var(--ok-text); margin-bottom: var(--s-5); border: 1px solid var(--border); }
+.done-badge svg { width: 28px; height: 28px; }
+.receipt { margin: var(--s-6) 0 0; border: 1px solid var(--border); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.receipt div { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: var(--s-4); padding: var(--s-3) var(--s-5); border-top: 1px solid var(--border); }
+.receipt div:first-child { border-top: 0; }
+.receipt dt { color: var(--text-2); }
+.receipt dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+@container (max-width: 26rem) { .receipt div { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.next { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-top: var(--s-6); }
+.panel[hidden] { display: none; }
+.panel:not([hidden]) { animation: enter var(--dur-3) var(--ease-out); }
+@keyframes enter { from { opacity: 0; transform: translateY(6px); } }
+
+.site-footer { max-width: 1120px; margin: 0 auto; padding: var(--s-6) var(--gutter) var(--s-10); color: var(--text-2); font-size: var(--step--1); border-top: 1px solid var(--border); }
+.site-footer p { margin: 0; max-width: var(--measure); }
+</style>
+</head>
+<body>
+<svg style="display:none" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="i-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.4 0 8.04 2.6 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.44 2.49M14.08 14.16a3 3 0 0 1-4.24-4.24M17.48 17.5a10.75 10.75 0 0 1-15.42-5.15 1 1 0 0 1 0-.7 10.8 10.8 0 0 1 4.45-5.14M2 2l20 20"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2M15 18H9M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="i-store" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"/><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4M2 7h20M22 7v3a2 2 0 0 1-2 2 2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 16 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 12 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 8 12a2.7 2.7 0 0 1-1.59-.63.7.7 0 0 0-.82 0A2.7 2.7 0 0 1 4 12a2 2 0 0 1-2-2V7"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><path d="M2 10h20"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-sprout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 20h10M10 20c5.5-2.5.8-6.4 3-10"/><path d="M9.5 9.4c1.1.8 1.8 2.2 2.3 3.7-2 .4-3.5.4-4.8-.3-1.2-.6-2.3-1.9-3-4.2 2.8-.5 4.4 0 5.5.8z"/><path d="M14.1 6a7 7 0 0 0-1.1 4c1.9-.1 3.3-.6 4.3-1.4 1-1 1.6-2.3 1.7-4.6-2.7.1-4 1-4.9 2z"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></symbol>
+</svg>
+
+<header class="site-header">
+  <a class="brand" href="#top" aria-label="Fernwood home">
+    <span class="brand-mark" aria-hidden="true"><svg class="icon"><use href="#i-leaf"/></svg></span>
+    Fernwood
+  </a>
+  <div class="header-right">
+    <p class="secure" style="margin:0"><svg class="icon-16" aria-hidden="true"><use href="#i-lock"/></svg><span>Secure checkout</span></p>
+    <button class="icon-btn theme-toggle" type="button" aria-label="Switch to dark theme">
+      <svg class="icon sun" aria-hidden="true"><use href="#i-sun"/></svg>
+      <svg class="icon moon" aria-hidden="true"><use href="#i-moon"/></svg>
+    </button>
+  </div>
+</header>
+
+<main class="checkout" id="top">
+  <!-- Order summary: <details> collapses on mobile; on desktop the <summary> is hidden and JS keeps it open. -->
+  <details class="summary" id="summary" aria-labelledby="summary-title">
+    <summary>
+      <svg class="icon" aria-hidden="true"><use href="#i-sprout"/></svg>
+      <span>Order summary</span>
+      <svg class="icon chev" aria-hidden="true"><use href="#i-chev-down"/></svg>
+      <span class="sum-total tabular" data-total>$36.72</span>
+    </summary>
+    <div class="summary-body">
+      <h2 class="summary-title" id="summary-title">Order summary</h2>
+      <div class="plan">
+        <div class="plan-art" aria-hidden="true"><svg><use href="#i-sprout"/></svg></div>
+        <div>
+          <h3>Starter Shelf, monthly</h3>
+          <p>2 plants a month, chosen for low light</p>
+          <ul class="plan-items">
+            <li><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg>Pilea peperomioides, 12 cm pot</li>
+            <li><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg>Hoya carnosa, 10 cm pot</li>
+            <li><svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg>Care card and soil top-up</li>
+          </ul>
+        </div>
+      </div>
+      <dl class="lines">
+        <div><dt>Subscription</dt><dd>$34.00</dd></div>
+        <div><dt>Delivery <span data-delivery-name>(standard)</span></dt><dd data-delivery-price>Free</dd></div>
+        <div><dt>Estimated tax</dt><dd>$2.72</dd></div>
+        <div class="total"><dt>Due today</dt><dd data-total>$36.72</dd></div>
+      </dl>
+      <p class="per" style="margin:0">Then <span data-total>$36.72</span> every month. Skip, pause or cancel any month from your account.</p>
+      <ul class="trust">
+        <li><svg class="icon-16" aria-hidden="true"><use href="#i-refresh"/></svg>Free replacement if a plant arrives damaged</li>
+        <li><svg class="icon-16" aria-hidden="true"><use href="#i-shield"/></svg>Card details are encrypted and never stored by Fernwood</li>
+      </ul>
+    </div>
+  </details>
+
+  <div class="flow">
+    <div class="progress-head">
+      <h1>Start your subscription</h1>
+      <p class="step-count" id="step-count" aria-live="polite" style="margin:0">Step 1 of 3</p>
+    </div>
+    <div class="bar" aria-hidden="true"><span id="bar"></span></div>
+
+    <nav aria-label="Checkout progress">
+      <ol class="stepper" id="stepper">
+        <li data-step="1"></li><li data-step="2"></li><li data-step="3"></li><li data-step="4"></li>
+      </ol>
+    </nav>
+
+    <div class="error-summary" id="error-summary" role="alert" tabindex="-1" aria-labelledby="error-summary-title" hidden>
+      <h2 id="error-summary-title"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span></span></h2>
+      <ul></ul>
+    </div>
+
+    <!-- ============ Step 1: Account ============ -->
+    <form class="panel" id="step-1" data-step-form="1" novalidate aria-labelledby="t1">
+      <h2 class="panel-title" id="t1" tabindex="-1">Create your account</h2>
+      <p class="panel-lede">You will use this to swap plants, skip a month or pause deliveries.</p>
+      <p class="req-note">All fields are required unless marked optional.</p>
+      <div class="stack">
+        <div class="field">
+          <label for="email">Email address</label>
+          <p class="help" id="email-help">We send your receipt and delivery updates here.</p>
+          <div class="control">
+            <input class="input" id="email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false"
+                   aria-describedby="email-help" data-v="email" placeholder="you@example.com">
+          </div>
+          <p class="field-error" id="email-error" hidden></p>
+        </div>
+
+        <div class="field" id="password-field">
+          <label for="password">Password</label>
+          <p class="help" id="password-help">Pasting from a password manager is welcome.</p>
+          <div class="control">
+            <input class="input has-suffix" id="password" name="password" type="password" autocomplete="new-password"
+                   aria-describedby="password-help password-rules" data-v="password" style="padding-right:6rem">
+            <button class="pw-toggle" type="button" id="pw-toggle" aria-pressed="false" aria-controls="password">
+              <svg class="icon eye" aria-hidden="true"><use href="#i-eye"/></svg>
+              <svg class="icon eye-off" aria-hidden="true"><use href="#i-eye-off"/></svg>
+              Show
+            </button>
+          </div>
+          <ul class="rules" id="password-rules" aria-label="Password requirements">
+            <li data-rule="len"><svg class="icon-16 i-todo" aria-hidden="true"><use href="#i-circle"/></svg><svg class="icon-16 i-met" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="visually-hidden rule-state">Not met:</span> At least 12 characters</li>
+            <li data-rule="mix"><svg class="icon-16 i-todo" aria-hidden="true"><use href="#i-circle"/></svg><svg class="icon-16 i-met" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="visually-hidden rule-state">Not met:</span> Includes a number or symbol</li>
+            <li data-rule="email"><svg class="icon-16 i-todo" aria-hidden="true"><use href="#i-circle"/></svg><svg class="icon-16 i-met" aria-hidden="true"><use href="#i-check-circle"/></svg><span class="visually-hidden rule-state">Not met:</span> Does not contain your email name</li>
+          </ul>
+          <p class="field-error" id="password-error" hidden></p>
+        </div>
+
+        <div class="alt-auth" id="passkey-offer">
+          <button class="btn btn-secondary" type="button" id="passkey-btn">
+            <svg class="icon btn-icon" aria-hidden="true"><use href="#i-key"/></svg><span class="spinner" aria-hidden="true"></span>
+            <span class="label-text">Use a passkey instead</span>
+          </button>
+          <p>Sign in with your fingerprint, face or device PIN. Nothing to remember, nothing to phish.</p>
+        </div>
+        <div class="passkey-ready" id="passkey-ready" hidden>
+          <svg class="icon" aria-hidden="true"><use href="#i-check-circle"/></svg>
+          <div>
+            <strong>Passkey saved on this device</strong>
+            <p>Next time, confirm with your fingerprint, face or PIN. No password needed.</p>
+            <button class="linkish" type="button" id="passkey-undo">Use a password instead</button>
+          </div>
+        </div>
+      </div>
+      <div class="actions">
+        <span></span>
+        <button class="btn btn-primary" type="submit">Continue to details <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+      </div>
+      <p class="fine">No puzzles or image challenges. Already a member? <a href="#top">Sign in</a></p>
+    </form>
+
+    <!-- ============ Step 2: Details ============ -->
+    <form class="panel" id="step-2" data-step-form="2" novalidate aria-labelledby="t2" hidden>
+      <h2 class="panel-title" id="t2" tabindex="-1">Delivery details</h2>
+      <p class="panel-lede">Where should your plants live? We deliver in insulated, plastic-free boxes.</p>
+      <p class="req-note">All fields are required unless marked optional.</p>
+      <div class="stack">
+        <div class="field">
+          <label for="fullName">Full name</label>
+          <div class="control"><input class="input" id="fullName" name="name" autocomplete="name" data-v="fullName"></div>
+          <p class="field-error" id="fullName-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="phone">Mobile number</label>
+          <p class="help" id="phone-help">For the courier only. Spaces, dashes, brackets and +country codes are all fine.</p>
+          <div class="control"><input class="input mono" id="phone" name="tel" type="tel" autocomplete="tel" inputmode="tel" aria-describedby="phone-help" data-v="phone" placeholder="(415) 555-0132"></div>
+          <p class="field-error" id="phone-error" hidden></p>
+          <div class="inline-action">
+            <button class="linkish" type="button" id="send-code">Text me a code to verify</button>
+          </div>
+        </div>
+
+        <div class="field" id="otp-field" hidden>
+          <label for="otp">Verification code <span class="opt">(optional)</span></label>
+          <p class="help" id="otp-help">We sent 6 digits to your phone. Your phone may offer to fill it in, or skip and verify later.</p>
+          <div class="control"><input class="input mono" id="otp" name="otp" autocomplete="one-time-code" inputmode="numeric" maxlength="7" aria-describedby="otp-help" data-v="otp" style="max-width:12rem"></div>
+          <p class="field-error" id="otp-error" hidden></p>
+        </div>
+
+        <div class="field">
+          <label for="address1">Street address</label>
+          <div class="control"><input class="input" id="address1" name="address-line1" autocomplete="address-line1" data-v="address1"></div>
+          <p class="field-error" id="address1-error" hidden></p>
+        </div>
+        <div class="field">
+          <label for="address2">Apartment, suite or floor <span class="opt">(optional)</span></label>
+          <div class="control"><input class="input" id="address2" name="address-line2" autocomplete="address-line2"></div>
+        </div>
+        <div class="row-2 short-first">
+          <div class="field">
+            <label for="postal">ZIP code</label>
+            <div class="control"><input class="input mono" id="postal" name="postal-code" autocomplete="postal-code" inputmode="numeric" data-v="postal"></div>
+            <p class="field-error" id="postal-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="city">City</label>
+            <div class="control"><input class="input" id="city" name="address-level2" autocomplete="address-level2" data-v="city"></div>
+            <p class="field-error" id="city-error" hidden></p>
+          </div>
+        </div>
+
+        <fieldset>
+          <legend>Delivery option</legend>
+          <p class="help">You can change this for any future month.</p>
+          <div class="radio-cards">
+            <label class="radio-card">
+              <input type="radio" name="delivery" value="standard" checked>
+              <span class="rc-check" aria-hidden="true"><svg class="icon-16"><use href="#i-check"/></svg></span>
+              <svg class="icon rc-icon" aria-hidden="true"><use href="#i-truck"/></svg>
+              <span class="rc-title">Standard</span>
+              <span class="rc-meta">Arrives Thu 19 Nov</span>
+              <span class="rc-price">Free</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="delivery" value="express">
+              <span class="rc-check" aria-hidden="true"><svg class="icon-16"><use href="#i-check"/></svg></span>
+              <svg class="icon rc-icon" aria-hidden="true"><use href="#i-zap"/></svg>
+              <span class="rc-title">Express</span>
+              <span class="rc-meta">Arrives tomorrow</span>
+              <span class="rc-price">$6.00</span>
+            </label>
+            <label class="radio-card">
+              <input type="radio" name="delivery" value="pickup">
+              <span class="rc-check" aria-hidden="true"><svg class="icon-16"><use href="#i-check"/></svg></span>
+              <svg class="icon rc-icon" aria-hidden="true"><use href="#i-store"/></svg>
+              <span class="rc-title">Pick up</span>
+              <span class="rc-meta">Leaf &amp; Loam, Alder St</span>
+              <span class="rc-price">Free</span>
+            </label>
+          </div>
+          <p class="why"><svg class="icon-16" aria-hidden="true"><use href="#i-info"/></svg><span><b>Radio group:</b> one choice out of a few, all visible at once, inside a fieldset with a legend.</span></p>
+        </fieldset>
+
+        <hr class="divider">
+        <div>
+          <div class="setting">
+            <div class="setting-text">
+              <span class="label" id="ship-updates-label">Email me shipping updates</span>
+              <span class="help" id="ship-updates-help">Tracking link and a heads-up the day before delivery.</span>
+            </div>
+            <button class="switch" type="button" role="switch" id="ship-updates" aria-checked="true" aria-labelledby="ship-updates-label" aria-describedby="ship-updates-help">
+              <span class="track"><span class="thumb"><svg aria-hidden="true"><use href="#i-check"/></svg></span></span>
+            </button>
+          </div>
+          <p class="saved" id="switch-status" aria-live="polite"></p>
+          <p class="why"><svg class="icon-16" aria-hidden="true"><use href="#i-info"/></svg><span><b>Switch:</b> the setting applies immediately, with no save button. Use it for on/off preferences, not for consent.</span></p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost" type="button" data-back="1"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg> Back</button>
+        <button class="btn btn-primary" type="submit">Continue to payment <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></button>
+      </div>
+    </form>
+
+    <!-- ============ Step 3: Payment ============ -->
+    <form class="panel" id="step-3" data-step-form="3" novalidate aria-labelledby="t3" hidden>
+      <h2 class="panel-title" id="t3" tabindex="-1">Payment</h2>
+      <p class="panel-lede">You will be charged <strong data-total>$36.72</strong> today, then monthly. Cancel any time before your next box ships.</p>
+      <p class="req-note">All fields are required unless marked optional.</p>
+      <div class="stack">
+        <div class="field">
+          <label for="cardNumber">Card number</label>
+          <p class="help" id="cardNumber-help">Spaces and dashes are fine. Demo card: 4242 4242 4242 4242.</p>
+          <div class="control">
+            <input class="input mono has-suffix" id="cardNumber" name="cc-number" autocomplete="cc-number" inputmode="numeric" maxlength="23"
+                   aria-describedby="cardNumber-help card-brand-live" data-v="cardNumber" placeholder="1234 5678 9012 3456">
+            <span class="brand-chip" id="brand-chip" aria-hidden="true"><svg class="icon-16"><use href="#i-card"/></svg><span>Card</span></span>
+          </div>
+          <span class="visually-hidden" id="card-brand-live" aria-live="polite"></span>
+          <p class="field-error" id="cardNumber-error" hidden></p>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="expiry">Expiry date</label>
+            <p class="help" id="expiry-help">Month and year, e.g. 08/28</p>
+            <div class="control"><input class="input mono" id="expiry" name="cc-exp" autocomplete="cc-exp" inputmode="numeric" aria-describedby="expiry-help" data-v="expiry" placeholder="MM/YY"></div>
+            <p class="field-error" id="expiry-error" hidden></p>
+          </div>
+          <div class="field">
+            <label for="cvc">Security code</label>
+            <p class="help" id="cvc-help">3 digits on the back of your card</p>
+            <div class="control"><input class="input mono" id="cvc" name="cc-csc" autocomplete="cc-csc" inputmode="numeric" maxlength="4" aria-describedby="cvc-help" data-v="cvc"></div>
+            <p class="field-error" id="cvc-error" hidden></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="cardName">Name on card</label>
+          <div class="control"><input class="input" id="cardName" name="cc-name" autocomplete="cc-name" data-v="cardName"></div>
+          <p class="field-error" id="cardName-error" hidden></p>
+        </div>
+
+        <hr class="divider">
+        <div>
+          <label class="check">
+            <input type="checkbox" id="terms" name="terms" data-v="terms" aria-describedby="terms-error">
+            <span>I agree to the <a href="#terms-doc">subscription terms</a> and understand I will be charged monthly until I cancel.</span>
+          </label>
+          <p class="field-error" id="terms-error" hidden></p>
+          <label class="check">
+            <input type="checkbox" id="tips" name="tips">
+            <span>Send me a monthly plant care newsletter <span class="opt">(optional)</span><small>One email a month. Unsubscribe in one click.</small></span>
+          </label>
+          <p class="why"><svg class="icon-16" aria-hidden="true"><use href="#i-info"/></svg><span><b>Checkbox:</b> consent is opt-in, so both boxes start unchecked and take effect only when you place the order.</span></p>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-ghost" type="button" data-back="2"><svg class="icon" aria-hidden="true"><use href="#i-arrow-left"/></svg> Back</button>
+        <button class="btn btn-primary" type="submit" id="place-order">
+          <span class="spinner" aria-hidden="true"></span>
+          <svg class="icon btn-icon" aria-hidden="true"><use href="#i-lock"/></svg>
+          <span class="label-text">Place order, <span data-total>$36.72</span></span>
+        </button>
+      </div>
+    </form>
+
+    <!-- ============ Done ============ -->
+    <section class="panel" id="step-4" aria-labelledby="t4" hidden>
+      <div class="done-badge" aria-hidden="true"><svg><use href="#i-check"/></svg></div>
+      <h2 class="panel-title" id="t4" tabindex="-1">Order placed. Welcome to Fernwood.</h2>
+      <p class="panel-lede" style="margin-bottom:0">We emailed your receipt to <strong id="done-email">you@example.com</strong>. Your plants are being potted this week.</p>
+      <dl class="receipt">
+        <div><dt>Order number</dt><dd class="tabular" id="done-order" style="font-family:var(--font-mono)">FW-2611-4827</dd></div>
+        <div><dt>Plan</dt><dd>Starter Shelf, 2 plants a month</dd></div>
+        <div><dt>First delivery</dt><dd id="done-delivery">Thursday 19 November, standard</dd></div>
+        <div><dt>Charged today</dt><dd data-total>$36.72</dd></div>
+        <div><dt>Sign-in method</dt><dd id="done-auth">Password</dd></div>
+      </dl>
+      <div class="next">
+        <a class="btn btn-primary" href="#top">Choose your first two plants <svg class="icon" aria-hidden="true"><use href="#i-arrow-right"/></svg></a>
+        <a class="btn btn-secondary" href="#top">View receipt</a>
+      </div>
+      <p class="fine">You can pick plants until Tuesday 17 November, 23:59. After that we choose for you, based on your light.</p>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <p>Fernwood Plant Co. is a fictional service used to demonstrate accessible checkout patterns. No payment is processed.</p>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* ---------- Theme toggle ---------- */
+  var root = document.documentElement, toggle = $('.theme-toggle');
+  function effectiveTheme() { return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+  function syncToggle() { toggle.setAttribute('aria-label', effectiveTheme() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  toggle.addEventListener('click', function () { root.dataset.theme = effectiveTheme() === 'dark' ? 'light' : 'dark'; syncToggle(); });
+  syncToggle();
+
+  /* ---------- Summary: open on desktop, collapsible on mobile ---------- */
+  var summary = $('#summary'), wide = matchMedia('(min-width: 60rem)');
+  function syncSummary() { if (wide.matches) summary.open = true; }
+  wide.addEventListener('change', function () { summary.open = wide.matches; });
+  syncSummary();
+
+  /* ---------- State ---------- */
+  var state = { step: 1, passkey: false, delivery: 'standard', errored: {} };
+  var STEPS = ['Account', 'Details', 'Payment', 'Done'];
+  var FIELDS = { 1: ['email', 'password'], 2: ['fullName', 'phone', 'otp', 'address1', 'postal', 'city'], 3: ['cardNumber', 'expiry', 'cvc', 'cardName', 'terms'] };
+  var PROGRESS = { 1: 15, 2: 50, 3: 82, 4: 100 };   /* goal-gradient: a head start, then visible jumps */
+  var DELIVERY = {
+    standard: { name: 'standard', price: 0, when: 'Thursday 19 November, standard' },
+    express:  { name: 'express',  price: 6, when: 'Wednesday 18 November, express' },
+    pickup:   { name: 'pick up',  price: 0, when: 'Ready Thursday 19 November at Leaf & Loam, 214 Alder St' }
+  };
+  function money(n) { return '$' + n.toFixed(2); }
+
+  /* ---------- Validators: return '' when valid, else what is wrong + how to fix ---------- */
+  function digits(v) { return v.replace(/\D/g, ''); }
+  function luhn(d) { var s = 0, alt = false; for (var i = d.length - 1; i >= 0; i--) { var n = +d[i]; if (alt) { n *= 2; if (n > 9) n -= 9; } s += n; alt = !alt; } return s % 10 === 0; }
+  function cardBrand(d) {
+    if (/^3[47]/.test(d)) return { id: 'atlas', name: 'Atlas', len: [15], cvc: 4 };
+    if (/^4/.test(d)) return { id: 'northline', name: 'Northline', len: [13, 16, 19], cvc: 3 };
+    if (/^(5[1-5]|2[2-7])/.test(d)) return { id: 'meridian', name: 'Meridian', len: [16], cvc: 3 };
+    return null;
+  }
+  function parseExpiry(v) {
+    var m = v.trim().match(/^(\d{1,2})\s*[\/\-. ]?\s*(\d{2}|\d{4})$/);
+    if (!m) return null;
+    var mo = +m[1], yr = +m[2]; if (yr < 100) yr += 2000;
+    return { mo: mo, yr: yr };
+  }
+  function pwRules(v) {
+    var email = $('#email').value.split('@')[0].toLowerCase();
+    return { len: v.length >= 12, mix: /[\d\W_]/.test(v), email: v.length > 0 && !(email.length >= 3 && v.toLowerCase().indexOf(email) !== -1) };
+  }
+  var V = {
+    email: function (v) {
+      v = v.trim();
+      if (!v) return 'Enter your email address so we can send your receipt.';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)) return 'Enter an email address with an @ and a domain, like maya@example.com.';
+      return '';
+    },
+    password: function (v) {
+      if (state.passkey) return '';
+      if (!v) return 'Create a password, or use a passkey instead.';
+      var r = pwRules(v);
+      if (!r.len) return 'Use at least 12 characters. You have ' + v.length + ' so far.';
+      if (!r.mix) return 'Add at least one number or symbol.';
+      if (!r.email) return 'Choose a password that does not contain your email name.';
+      return '';
+    },
+    fullName: function (v) { return v.trim().length < 2 ? 'Enter your full name as it should appear on the parcel.' : ''; },
+    phone: function (v) {
+      if (!v.trim()) return 'Enter a mobile number so the courier can reach you.';
+      if (/[^\d\s()+\-.]/.test(v)) return 'Use only digits, spaces, dashes, brackets and +.';
+      var n = digits(v).length;
+      if (n < 10 || n > 15) return 'Enter 10 to 15 digits, like (415) 555-0132. You entered ' + n + '.';
+      return '';
+    },
+    otp: function (v) { var d = digits(v); return v.trim() && d.length !== 6 ? 'Enter all 6 digits from the text message, or leave it blank to verify later.' : ''; },
+    address1: function (v) { return v.trim().length < 3 ? 'Enter the street and house number, like 1180 Pine St.' : ''; },
+    postal: function (v) { return /^\d{5}(-?\d{4})?$/.test(v.trim()) ? '' : 'Enter a 5-digit ZIP code, like 94109.'; },
+    city: function (v) { return v.trim().length < 2 ? 'Enter your city or town.' : ''; },
+    cardNumber: function (v) {
+      var d = digits(v);
+      if (!d) return 'Enter the long number on the front of your card.';
+      var b = cardBrand(d), lens = b ? b.len : [13, 14, 15, 16, 17, 18, 19];
+      if (lens.indexOf(d.length) === -1) return 'This number has ' + d.length + ' digits. ' + (b ? b.name + ' cards have ' + b.len.join(' or ') + '.' : 'Check it against your card.');
+      if (!luhn(d)) return 'This card number is not valid. Check for a mistyped digit.';
+      return '';
+    },
+    expiry: function (v) {
+      if (!v.trim()) return 'Enter the expiry date shown on your card, like 08/28.';
+      var e = parseExpiry(v);
+      if (!e) return 'Enter the month and year, like 08/28, 0828 or 8/2028.';
+      if (e.mo < 1 || e.mo > 12) return 'The month must be between 01 and 12.';
+      if (e.yr < 2026 || (e.yr === 2026 && e.mo < 11)) return 'This card expired. Use a card that is valid after November 2026.';
+      if (e.yr > 2046) return 'Check the year. Cards are rarely valid for more than 20 years.';
+      return '';
+    },
+    cvc: function (v) {
+      var b = cardBrand(digits($('#cardNumber').value)), need = b ? b.cvc : 3, d = digits(v);
+      return d.length === need && d === v.trim() ? '' : 'Enter the ' + need + '-digit code ' + (need === 4 ? 'on the front' : 'on the back') + ' of your card.';
+    },
+    cardName: function (v) { return v.trim().length < 2 ? 'Enter the name exactly as printed on the card.' : ''; },
+    terms: function (_, el) { return el.checked ? '' : 'Tick the box to agree to the subscription terms. We cannot start a subscription without it.'; }
+  };
+
+  /* ---------- Field state ---------- */
+  function setError(id, msg) {
+    var input = document.getElementById(id), err = document.getElementById(id + '-error');
+    var help = (input.getAttribute('aria-describedby') || '').split(' ').filter(function (x) { return x && x !== id + '-error'; });
+    if (msg) {
+      err.innerHTML = '<svg class="icon-16" aria-hidden="true"><use href="#i-alert"/></svg><span></span>';
+      err.lastChild.textContent = msg; err.hidden = false;
+      input.setAttribute('aria-invalid', 'true'); help.push(id + '-error');
+      state.errored[id] = true;
+    } else {
+      err.hidden = true; err.textContent = ''; input.removeAttribute('aria-invalid');
+      delete state.errored[id]; removeFromSummary(id);
+    }
+    input.setAttribute('aria-describedby', help.join(' '));
+  }
+  function validate(id) {
+    var el = document.getElementById(id);
+    if (!el || el.closest('[hidden]')) return '';
+    var msg = V[id](el.value, el); setError(id, msg); return msg;
+  }
+
+  /* Blur: validate once the user has typed something (or it has errored before). */
+  document.addEventListener('focusout', function (e) {
+    var id = e.target.dataset && e.target.dataset.v; if (!id) return;
+    if (e.target.type === 'checkbox') return;
+    if (id === 'phone' && !V.phone(e.target.value)) e.target.value = formatPhone(e.target.value);
+    if (id === 'expiry' && !V.expiry(e.target.value)) { var x = parseExpiry(e.target.value); e.target.value = String(x.mo).padStart(2, '0') + '/' + String(x.yr).slice(-2); }
+    if (id === 'cardName' || id === 'fullName' || id === 'email') e.target.value = e.target.value.trim();
+    if (e.target.value.trim() !== '' || state.errored[id]) validate(id);
+  });
+  /* Input: after an error, re-validate live so the message clears the moment it is fixed. */
+  document.addEventListener('input', function (e) { var id = e.target.dataset && e.target.dataset.v; if (id && state.errored[id]) validate(id); });
+  document.addEventListener('change', function (e) { if (e.target.type === 'checkbox' && e.target.dataset.v && state.errored[e.target.id]) validate(e.target.id); });
+
+  /* ---------- Error summary ---------- */
+  var es = $('#error-summary');
+  function showSummary(list) {
+    $('span', es.querySelector('h2')).textContent = list.length === 1 ? 'There is 1 problem to fix' : 'There are ' + list.length + ' problems to fix';
+    var ul = $('ul', es); ul.innerHTML = '';
+    list.forEach(function (it) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.dataset.for = it.id; a.href = '#' + it.id; a.textContent = it.msg; li.appendChild(a); ul.appendChild(li);
+    });
+    es.hidden = false; es.focus();
+  }
+  function removeFromSummary(id) {
+    var li = es.querySelector('li[data-for="' + id + '"]'); if (li) li.remove();
+    if (!es.hidden && !es.querySelector('li')) es.hidden = true;
+    else if (!es.hidden) { var n = es.querySelectorAll('li').length; $('span', es.querySelector('h2')).textContent = n === 1 ? 'There is 1 problem to fix' : 'There are ' + n + ' problems to fix'; }
+  }
+  es.addEventListener('click', function (e) {
+    var a = e.target.closest('a'); if (!a) return; e.preventDefault();
+    var el = document.getElementById(a.getAttribute('href').slice(1));
+    el.closest('.field, div').scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true });
+  });
+
+  /* ---------- Stepper ---------- */
+  function renderStepper() {
+    $$('#stepper li').forEach(function (li) {
+      var n = +li.dataset.step, done = n < state.step || state.step === 4, cur = n === state.step;
+      var label = done ? 'Completed' : cur ? (n === 4 ? 'Complete' : 'In progress') : 'Not started';
+      var dot = done ? '<svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg>' : n;
+      var canJump = done && state.step !== 4;
+      li.className = done ? 'is-done' : '';
+      if (cur) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
+      li.innerHTML = (canJump ? '<button type="button" class="step-btn" data-goto="' + n + '">' : '<span class="step-btn">') +
+        '<span class="step-dot">' + dot + '</span><span class="step-text"><span class="step-name">' + STEPS[n - 1] +
+        '</span><span class="step-state">' + label + '</span></span>' + (canJump ? '</button>' : '</span>');
+      if (done) { var s = document.createElement('span'); s.className = 'visually-hidden'; s.textContent = ', completed'; li.querySelector('.step-name').appendChild(s); }
+    });
+    $('#bar').style.setProperty('--p', PROGRESS[state.step] + '%');
+    $('#step-count').textContent = state.step === 4 ? 'All 3 steps complete' : 'Step ' + state.step + ' of 3';
+  }
+  $('#stepper').addEventListener('click', function (e) { var b = e.target.closest('[data-goto]'); if (b) go(+b.dataset.goto); });
+
+  function go(n) {
+    state.step = n; es.hidden = true;
+    $$('.panel').forEach(function (p) { p.hidden = p.id !== 'step-' + n; });
+    renderStepper();
+    var h = $('#t' + n); h.focus({ preventScroll: true });
+    $('.flow').scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }
+  $$('[data-back]').forEach(function (b) { b.addEventListener('click', function () { go(+b.dataset.back); }); });
+
+  /* ---------- Step submit ---------- */
+  var placing = false;
+  $$('[data-step-form]').forEach(function (form) {
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (placing) return;
+      var n = +form.dataset.stepForm, errors = [];
+      FIELDS[n].forEach(function (id) { var m = validate(id); if (m) errors.push({ id: id, msg: m }); });
+      if (errors.length) { showSummary(errors); return; }
+      es.hidden = true;
+      if (n < 3) { go(n + 1); return; }
+      placeOrder();
+    });
+  });
+
+  function placeOrder() {
+    var btn = $('#place-order'), label = $('.label-text', btn);
+    placing = true; btn.setAttribute('aria-busy', 'true'); btn.setAttribute('aria-disabled', 'true');
+    label.textContent = 'Placing order…';
+    setTimeout(function () {
+      placing = false; btn.removeAttribute('aria-busy'); btn.removeAttribute('aria-disabled');
+      label.innerHTML = 'Place order, <span data-total>' + money(total()) + '</span>';
+      $('#done-email').textContent = $('#email').value.trim();
+      $('#done-order').textContent = 'FW-2611-' + String(4000 + Math.floor(Math.random() * 5999));
+      $('#done-delivery').textContent = DELIVERY[state.delivery].when;
+      $('#done-auth').textContent = state.passkey ? 'Passkey on this device' : 'Password';
+      $$('[data-total]').forEach(function (n) { n.textContent = money(total()); });
+      go(4);
+    }, 1600);
+  }
+
+  /* ---------- Password: show/hide + live checklist ---------- */
+  var pw = $('#password'), pwToggle = $('#pw-toggle');
+  pwToggle.addEventListener('click', function () {
+    var on = pwToggle.getAttribute('aria-pressed') !== 'true';
+    pwToggle.setAttribute('aria-pressed', String(on)); pw.type = on ? 'text' : 'password';
+  });
+  function syncRules() {
+    var r = pwRules(pw.value);
+    $$('#password-rules li').forEach(function (li) {
+      var met = r[li.dataset.rule]; li.classList.toggle('met', met);
+      $('.rule-state', li).textContent = met ? 'Met:' : 'Not met:';
+    });
+  }
+  pw.addEventListener('input', syncRules); $('#email').addEventListener('input', syncRules); syncRules();
+
+  /* ---------- Passkey (simulated platform prompt) ---------- */
+  var pkBtn = $('#passkey-btn');
+  pkBtn.addEventListener('click', function () {
+    if (pkBtn.getAttribute('aria-busy') === 'true') return;
+    pkBtn.setAttribute('aria-busy', 'true'); $('.label-text', pkBtn).textContent = 'Waiting for your device…';
+    setTimeout(function () {
+      pkBtn.removeAttribute('aria-busy'); $('.label-text', pkBtn).textContent = 'Use a passkey instead';
+      state.passkey = true; setError('password', '');
+      $('#password-field').hidden = true; $('#passkey-offer').hidden = true; $('#passkey-ready').hidden = false;
+      $('#passkey-undo').focus();
+    }, 900);
+  });
+  $('#passkey-undo').addEventListener('click', function () {
+    state.passkey = false; $('#password-field').hidden = false; $('#passkey-offer').hidden = false; $('#passkey-ready').hidden = true; pw.focus();
+  });
+
+  /* ---------- Phone: Postel's law ---------- */
+  function formatPhone(v) {
+    var d = digits(v), intl = /^\s*(\+|00)/.test(v);
+    if (/^\s*00/.test(v)) d = d.slice(2);
+    if (!intl && d.length === 10) return '(' + d.slice(0, 3) + ') ' + d.slice(3, 6) + '-' + d.slice(6);
+    if (!intl && d.length === 11 && d[0] === '1') return '+1 (' + d.slice(1, 4) + ') ' + d.slice(4, 7) + '-' + d.slice(7);
+    var cc = d[0] === '1' || d[0] === '7' ? d.slice(0, 1) : d.slice(0, 2), rest = d.slice(cc.length), parts = [];
+    while (rest.length > 4) { parts.push(rest.slice(0, 3)); rest = rest.slice(3); }
+    parts.push(rest);
+    return '+' + cc + ' ' + parts.join(' ');
+  }
+  $('#send-code').addEventListener('click', function () {
+    var m = validate('phone'); if (m) { $('#phone').focus(); return; }
+    $('#phone').value = formatPhone($('#phone').value);
+    $('#otp-field').hidden = false; this.textContent = 'Code sent. Send again'; $('#otp').focus();
+  });
+
+  /* ---------- Card number: auto-group + brand detection ---------- */
+  var card = $('#cardNumber'), chip = $('#brand-chip'), brandLive = $('#card-brand-live'), lastBrand = '';
+  card.addEventListener('input', function () {
+    var pos = card.selectionStart, before = digits(card.value.slice(0, pos)).length;
+    var d = digits(card.value).slice(0, 19), b = cardBrand(d), out;
+    if (b && b.id === 'atlas') out = [d.slice(0, 4), d.slice(4, 10), d.slice(10, 15)].filter(Boolean).join(' ');
+    else out = d.replace(/(\d{4})(?=\d)/g, '$1 ');
+    card.value = out;
+    var i = 0, c = 0; while (i < out.length && c < before) { if (/\d/.test(out[i])) c++; i++; }
+    if (document.activeElement === card) card.setSelectionRange(i, i);
+    chip.classList.toggle('known', !!b); chip.lastChild.textContent = b ? b.name : 'Card';
+    var name = b ? b.name : '';
+    if (name !== lastBrand) { brandLive.textContent = name ? name + ' card detected' : ''; lastBrand = name; }
+    $('#cvc-help').textContent = b && b.cvc === 4 ? '4 digits on the front of your card' : '3 digits on the back of your card';
+  });
+
+  /* ---------- Delivery option updates totals ---------- */
+  function total() { return 34 + DELIVERY[state.delivery].price + 2.72; }
+  $$('input[name="delivery"]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      state.delivery = r.value; var d = DELIVERY[r.value];
+      $('[data-delivery-name]').textContent = '(' + d.name + ')';
+      $('[data-delivery-price]').textContent = d.price ? money(d.price) : 'Free';
+      $$('[data-total]').forEach(function (n) { n.textContent = money(total()); });
+    });
+  });
+
+  /* ---------- Switch: immediate setting ---------- */
+  var sw = $('#ship-updates'), swStatus = $('#switch-status'), swTimer;
+  sw.addEventListener('click', function () {
+    var on = sw.getAttribute('aria-checked') !== 'true';
+    sw.setAttribute('aria-checked', String(on));
+    swStatus.innerHTML = '<svg class="icon-16" aria-hidden="true"><use href="#i-check"/></svg><span></span>';
+    swStatus.lastChild.textContent = on ? 'Saved. Shipping emails are on.' : 'Saved. Shipping emails are off.';
+    clearTimeout(swTimer); swTimer = setTimeout(function () { swStatus.textContent = ''; }, 4000);
+  });
+
+  renderStepper();
+})();
+</script>
+</body>
+</html>

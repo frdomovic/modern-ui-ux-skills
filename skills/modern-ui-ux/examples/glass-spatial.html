@@ -1,0 +1,846 @@
+<!doctype html>
+<!--
+PURPOSE: Reference design for 2026 "liquid glass" / spatial UI done correctly: a home-audio now-playing
+  screen and control center floating over an ambient background (CSS gradients + inline SVG, no images).
+
+LAWS & PRINCIPLES DEMONSTRATED:
+  - Contrast first (WCAG 1.4.3 / 1.4.11): glass panels blur and saturate the backdrop, but every word and
+    control sits on a semi-opaque "reading zone" so text stays >= 4.5:1 whatever drifts behind it.
+  - Figure/ground + depth: exactly 3 elevation planes (queue/rules < player/control center < floating
+    capsule). Closer = more blur, more opacity, bigger shadow.
+  - Von Restorff: Play/pause is the one filled, brand-coloured control.
+  - Fitts's Law: every control >= 44px; Play is 64px and centred in the transport row.
+  - Common Region: outputs and audio switches grouped in one control-center card.
+  - User control: ambient drift is pausable with a visible button and off under prefers-reduced-motion.
+  - Respect user preferences: prefers-reduced-transparency and missing backdrop-filter fall back to opaque
+    surfaces; prefers-contrast: more gives stronger borders and opaque reading zones.
+
+PATTERNS TO COPY:
+  - .glass + .plane-1/2/3 tokens (blur, tint, shadow), .glass::before specular edge via mask-composite.
+  - .read: the reading zone; the only place text is allowed on glass.
+  - Range inputs with a --pct fill, time labels and aria-valuetext ("1 minute 24 seconds of 4 minutes 12").
+  - Play/pause label swap (aria-label "Play" / "Pause"), radio-group output list, role="switch" rows.
+  - "Solid surfaces" switch in Glass rules previews the fallback without changing OS settings.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halcyon now playing</title>
+<meta name="description" content="Liquid-glass media player and control center with accessible reading zones and fallbacks.">
+<script>
+(function(){var r=document.documentElement,q=new URLSearchParams(location.search).get('theme');
+if(q==='dark'||q==='light')r.dataset.theme=q;})();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ==========================================================================
+   Modern UI/UX — baseline design tokens (2026/2027)
+   Drop-in starting point. Every example in /examples imports or inlines this.
+   - OKLCH colour (perceptually uniform, wide-gamut ready)
+   - Fluid type + spacing with clamp()
+   - Light + dark via prefers-color-scheme AND [data-theme] override
+   - Motion respects prefers-reduced-motion
+   ========================================================================== */
+
+:root {
+  color-scheme: light dark;
+
+  /* ---- Brand hue: change ONE number to re-theme everything ---- */
+  --hue: 262;          /* 262 = indigo/violet. Try 150 green, 25 orange, 220 blue */
+  --hue-accent: calc(var(--hue) + 140);
+
+  /* ---- Neutral ramp (tinted toward brand hue, very low chroma) ---- */
+  --n-0:   oklch(99.5% 0.003 var(--hue));
+  --n-50:  oklch(98%   0.005 var(--hue));
+  --n-100: oklch(96%   0.007 var(--hue));
+  --n-200: oklch(92%   0.010 var(--hue));
+  --n-300: oklch(86%   0.012 var(--hue));
+  --n-400: oklch(71%   0.014 var(--hue));
+  --n-500: oklch(53%   0.016 var(--hue));
+  --n-600: oklch(45%   0.016 var(--hue));
+  --n-700: oklch(37%   0.016 var(--hue));
+  --n-800: oklch(27%   0.014 var(--hue));
+  --n-900: oklch(20%   0.012 var(--hue));
+  --n-950: oklch(14.5% 0.010 var(--hue));
+
+  /* ---- Brand ramp ---- */
+  --b-50:  oklch(97% 0.02 var(--hue));
+  --b-100: oklch(93% 0.05 var(--hue));
+  --b-300: oklch(78% 0.12 var(--hue));
+  --b-500: oklch(58% 0.20 var(--hue));
+  --b-600: oklch(51% 0.21 var(--hue));
+  --b-700: oklch(44% 0.19 var(--hue));
+  --b-900: oklch(28% 0.11 var(--hue));
+
+  /* ---- Semantic status (never rely on colour alone — pair with icon/text) ---- */
+  --ok:     oklch(55% 0.15 150);
+  --warn:   oklch(70% 0.15 75);
+  --danger: oklch(55% 0.20 27);
+  --info:   oklch(58% 0.14 240);
+
+  /* ---- Semantic roles (USE THESE in components, not raw ramps) ---- */
+  --bg:            var(--n-50);
+  --surface:       var(--n-0);
+  --surface-2:     var(--n-100);
+  --surface-sunk:  var(--n-100);
+  --border:        var(--n-200);
+  --border-strong: var(--n-300);
+  --text:          var(--n-900);   /* ~15:1 on --bg */
+  --text-2:        var(--n-600);   /* ≥ 4.5:1 on --surface */
+  --text-3:        var(--n-500);   /* >= 4.5:1 on --bg; captions, meta */
+  --primary:       var(--b-600);
+  --primary-hover: var(--b-700);
+  --on-primary:    #fff;
+  --primary-soft:  var(--b-50);
+  --focus-ring:    oklch(62% 0.19 var(--hue) / 0.55);
+  --scrim:         oklch(14% 0.01 var(--hue) / 0.5);
+
+  /* ---- Typography ---- */
+  --font-sans: "Inter", "InterVariable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-display: "Inter Tight", var(--font-sans);
+  --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Fluid modular scale ≈ 1.2 (mobile) → 1.25 (desktop) */
+  --step--1: clamp(0.80rem, 0.78rem + 0.10vw, 0.875rem);
+  --step-0:  clamp(1.00rem, 0.97rem + 0.15vw, 1.0625rem);
+  --step-1:  clamp(1.20rem, 1.14rem + 0.30vw, 1.375rem);
+  --step-2:  clamp(1.44rem, 1.33rem + 0.55vw, 1.75rem);
+  --step-3:  clamp(1.73rem, 1.54rem + 0.95vw, 2.25rem);
+  --step-4:  clamp(2.07rem, 1.75rem + 1.60vw, 3.00rem);
+  --step-5:  clamp(2.49rem, 1.95rem + 2.70vw, 4.25rem);
+
+  --leading-tight: 1.1;
+  --leading-snug: 1.3;
+  --leading-body: 1.55;
+  --measure: 68ch;
+
+  /* ---- Spacing: 4px base, 8px rhythm ---- */
+  --s-1: 0.25rem;  --s-2: 0.5rem;  --s-3: 0.75rem; --s-4: 1rem;
+  --s-5: 1.25rem;  --s-6: 1.5rem;  --s-8: 2rem;    --s-10: 2.5rem;
+  --s-12: 3rem;    --s-16: 4rem;   --s-20: 5rem;   --s-24: 6rem;
+  --gutter: clamp(1rem, 0.6rem + 2vw, 2rem);
+  --section: clamp(3rem, 2rem + 5vw, 7rem);
+
+  /* ---- Shape ---- */
+  --r-xs: 4px; --r-sm: 6px; --r-md: 10px; --r-lg: 14px; --r-xl: 20px; --r-2xl: 28px; --r-full: 999px;
+
+  /* ---- Elevation: layered, low-opacity, hue-tinted shadows ---- */
+  --shadow-1: 0 1px 2px oklch(20% 0.02 var(--hue) / 0.06), 0 1px 1px oklch(20% 0.02 var(--hue) / 0.04);
+  --shadow-2: 0 2px 4px oklch(20% 0.02 var(--hue) / 0.06), 0 4px 12px oklch(20% 0.02 var(--hue) / 0.06);
+  --shadow-3: 0 4px 8px oklch(20% 0.02 var(--hue) / 0.06), 0 12px 32px oklch(20% 0.02 var(--hue) / 0.10);
+  --shadow-4: 0 8px 16px oklch(20% 0.02 var(--hue) / 0.08), 0 24px 64px oklch(20% 0.02 var(--hue) / 0.16);
+
+  /* ---- Motion ---- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);       /* enter */
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);        /* exit */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);    /* move */
+  --ease-spring: linear(0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%, 0.849 31.5%, 0.937 38.1%, 0.968 41.8%, 0.991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001 85.5%, 1);
+  --dur-1: 100ms;  /* micro: press, toggle */
+  --dur-2: 180ms;  /* hover, small reveal */
+  --dur-3: 260ms;  /* panels, menus */
+  --dur-4: 400ms;  /* page/large layout — Doherty ceiling */
+
+  /* ---- Hit targets ---- */
+  --tap-min: 44px;   /* WCAG 2.5.8 min is 24px; Apple/Material recommend 44/48 */
+
+  /* ---- Z layers ---- */
+  --z-sticky: 10; --z-dropdown: 20; --z-overlay: 40; --z-modal: 50; --z-toast: 60;
+}
+
+/* ---- Dark theme (auto) ---- */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg:            var(--n-950);
+    --surface:       var(--n-900);
+    --surface-2:     var(--n-800);
+    --surface-sunk:  oklch(12% 0.010 var(--hue));
+    --border:        oklch(30% 0.014 var(--hue));
+    --border-strong: oklch(38% 0.016 var(--hue));
+    --text:          var(--n-50);
+    --text-2:        var(--n-400);
+    --text-3:        oklch(64% 0.016 var(--hue));
+    --primary:       var(--b-300);
+    --primary-hover: oklch(84% 0.10 var(--hue));
+    --on-primary:    var(--n-950);
+    --primary-soft:  oklch(30% 0.08 var(--hue));
+    --scrim:         oklch(5% 0 0 / 0.65);
+    --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+    --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+    --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+    --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+  }
+}
+/* ---- Dark theme (manual override) ---- */
+:root[data-theme="dark"] {
+  --bg:            var(--n-950);
+  --surface:       var(--n-900);
+  --surface-2:     var(--n-800);
+  --surface-sunk:  oklch(12% 0.010 var(--hue));
+  --border:        oklch(30% 0.014 var(--hue));
+  --border-strong: oklch(38% 0.016 var(--hue));
+  --text:          var(--n-50);
+  --text-2:        var(--n-400);
+  --text-3:        oklch(64% 0.016 var(--hue));
+  --primary:       var(--b-300);
+  --primary-hover: oklch(84% 0.10 var(--hue));
+  --on-primary:    var(--n-950);
+  --primary-soft:  oklch(30% 0.08 var(--hue));
+  --scrim:         oklch(5% 0 0 / 0.65);
+  --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.4);
+  --shadow-2: 0 4px 12px oklch(0% 0 0 / 0.45);
+  --shadow-3: 0 12px 32px oklch(0% 0 0 / 0.5);
+  --shadow-4: 0 24px 64px oklch(0% 0 0 / 0.6);
+}
+
+/* ---- Motion safety ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---- Minimal modern reset ---- */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; hanging-punctuation: first last; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 400 var(--step-0)/var(--leading-body) var(--font-sans);
+  font-feature-settings: "cv11", "ss01"; -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4 { line-height: var(--leading-tight); text-wrap: balance; margin: 0; letter-spacing: -0.02em; }
+p, li { text-wrap: pretty; }
+img, svg, video { display: block; max-width: 100%; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: var(--r-xs); }
+::selection { background: var(--primary-soft); }
+.tabular { font-variant-numeric: tabular-nums; }
+.visually-hidden { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Pin native controls (checkboxes, scrollbars, form fields) to the manually chosen theme. */
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* ===================== Page tokens ===================== */
+:root {
+  --hue: 195;
+  /* Ambient scene */
+  --amb-base: oklch(94% 0.03 70);
+  --amb-1: oklch(83% 0.11 50);
+  --amb-2: oklch(84% 0.09 195);
+  --amb-3: oklch(81% 0.11 350);
+  --amb-4: oklch(88% 0.09 105);
+  --amb-line: oklch(100% 0 0 / 0.55);
+  /* Glass planes: tint + blur + shadow. Closer plane = more of everything */
+  --glass-1: oklch(100% 0 0 / 0.26);
+  --glass-2: oklch(100% 0 0 / 0.34);
+  --glass-3: oklch(100% 0 0 / 0.50);
+  --blur-1: 14px; --blur-2: 26px; --blur-3: 40px;
+  --sat: 170%;
+  --plane-shadow-1: 0 2px 8px oklch(30% 0.04 50 / 0.06), 0 8px 24px oklch(30% 0.04 50 / 0.06);
+  --plane-shadow-2: 0 4px 12px oklch(30% 0.04 50 / 0.08), 0 20px 48px oklch(30% 0.04 50 / 0.12);
+  --plane-shadow-3: 0 8px 20px oklch(30% 0.04 50 / 0.12), 0 32px 72px oklch(30% 0.04 50 / 0.20);
+  /* Reading zone: opaque enough that text contrast never depends on the backdrop */
+  --read: oklch(99% 0.006 70 / 0.76);
+  --read-hover: oklch(99% 0.006 70 / 0.92);
+  --read-sunk: oklch(30% 0.02 50 / 0.07);
+  --edge-hi: oklch(100% 0 0 / 0.95);
+  --edge-lo: oklch(100% 0 0 / 0.10);
+  --g-border: oklch(35% 0.03 50 / 0.18);
+  --g-text: var(--n-900);
+  --g-text-2: var(--n-700);
+  --track: oklch(30% 0.03 50 / 0.20);
+  --ctrl-border: oklch(40% 0.02 50 / 0.55);   /* >= 3:1 on reading zone */
+  --ok-text: oklch(45% 0.13 150);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --amb-base: oklch(14% 0.03 265);
+    --amb-1: oklch(50% 0.15 45);
+    --amb-2: oklch(44% 0.11 200);
+    --amb-3: oklch(40% 0.15 355);
+    --amb-4: oklch(34% 0.12 285);
+    --amb-line: oklch(100% 0 0 / 0.18);
+    --glass-1: oklch(28% 0.02 265 / 0.30);
+    --glass-2: oklch(30% 0.02 265 / 0.38);
+    --glass-3: oklch(32% 0.02 265 / 0.55);
+    --sat: 150%;
+    --plane-shadow-1: 0 2px 8px oklch(0% 0 0 / 0.25), 0 8px 24px oklch(0% 0 0 / 0.25);
+    --plane-shadow-2: 0 4px 12px oklch(0% 0 0 / 0.30), 0 20px 48px oklch(0% 0 0 / 0.40);
+    --plane-shadow-3: 0 8px 20px oklch(0% 0 0 / 0.35), 0 32px 72px oklch(0% 0 0 / 0.55);
+    --read: oklch(17% 0.02 265 / 0.70);
+    --read-hover: oklch(22% 0.02 265 / 0.86);
+    --read-sunk: oklch(100% 0 0 / 0.06);
+    --edge-hi: oklch(100% 0 0 / 0.42);
+    --edge-lo: oklch(100% 0 0 / 0.04);
+    --g-border: oklch(100% 0 0 / 0.12);
+    --g-text: var(--n-50);
+    --g-text-2: var(--n-300);
+    --track: oklch(100% 0 0 / 0.20);
+    --ctrl-border: oklch(100% 0 0 / 0.45);
+    --ok-text: oklch(80% 0.14 150);
+  }
+}
+:root[data-theme="dark"] {
+  --amb-base: oklch(14% 0.03 265);
+  --amb-1: oklch(50% 0.15 45);
+  --amb-2: oklch(44% 0.11 200);
+  --amb-3: oklch(40% 0.15 355);
+  --amb-4: oklch(34% 0.12 285);
+  --amb-line: oklch(100% 0 0 / 0.18);
+  --glass-1: oklch(28% 0.02 265 / 0.30);
+  --glass-2: oklch(30% 0.02 265 / 0.38);
+  --glass-3: oklch(32% 0.02 265 / 0.55);
+  --sat: 150%;
+  --plane-shadow-1: 0 2px 8px oklch(0% 0 0 / 0.25), 0 8px 24px oklch(0% 0 0 / 0.25);
+  --plane-shadow-2: 0 4px 12px oklch(0% 0 0 / 0.30), 0 20px 48px oklch(0% 0 0 / 0.40);
+  --plane-shadow-3: 0 8px 20px oklch(0% 0 0 / 0.35), 0 32px 72px oklch(0% 0 0 / 0.55);
+  --read: oklch(17% 0.02 265 / 0.70);
+  --read-hover: oklch(22% 0.02 265 / 0.86);
+  --read-sunk: oklch(100% 0 0 / 0.06);
+  --edge-hi: oklch(100% 0 0 / 0.42);
+  --edge-lo: oklch(100% 0 0 / 0.04);
+  --g-border: oklch(100% 0 0 / 0.12);
+  --g-text: var(--n-50);
+  --g-text-2: var(--n-300);
+  --track: oklch(100% 0 0 / 0.20);
+  --ctrl-border: oklch(100% 0 0 / 0.45);
+  --ok-text: oklch(80% 0.14 150);
+}
+
+/* ===================== Ambient scene ===================== */
+body { background: var(--amb-base); color: var(--g-text); overflow-x: hidden; min-height: 100dvh; padding-bottom: 112px; }
+.ambient { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; background: var(--amb-base); }
+.blob { position: absolute; border-radius: 50%; width: 62vmax; height: 62vmax; opacity: 0.9; will-change: transform; }
+.b1 { background: radial-gradient(circle, var(--amb-1) 0%, transparent 65%); top: -20vmax; left: -14vmax; animation: drift-a 38s var(--ease-in-out) infinite alternate; }
+.b2 { background: radial-gradient(circle, var(--amb-2) 0%, transparent 65%); top: 10vmax; right: -22vmax; animation: drift-b 46s var(--ease-in-out) infinite alternate; }
+.b3 { background: radial-gradient(circle, var(--amb-3) 0%, transparent 65%); bottom: -28vmax; left: 18vmax; animation: drift-c 52s var(--ease-in-out) infinite alternate; }
+.b4 { background: radial-gradient(circle, var(--amb-4) 0%, transparent 60%); top: 30vmax; left: -20vmax; width: 44vmax; height: 44vmax; animation: drift-b 60s var(--ease-in-out) infinite alternate-reverse; }
+.waves { position: absolute; inset: auto 0 0 0; width: 100%; height: 60vh; color: var(--amb-line); animation: drift-c 70s var(--ease-in-out) infinite alternate; }
+@keyframes drift-a { to { transform: translate(14vmax, 10vmax) scale(1.08); } }
+@keyframes drift-b { to { transform: translate(-12vmax, 8vmax) scale(0.94); } }
+@keyframes drift-c { to { transform: translate(6vmax, -6vmax) scale(1.05); } }
+.ambient[data-paused="true"] *, .ambient[data-paused="true"] { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .blob, .waves { animation: none !important; } }
+
+/* ===================== Glass system ===================== */
+.glass {
+  position: relative; border-radius: var(--r-2xl); isolation: isolate;
+  background: var(--glass-2);
+  -webkit-backdrop-filter: blur(var(--blur-2)) saturate(var(--sat));
+  backdrop-filter: blur(var(--blur-2)) saturate(var(--sat));
+  box-shadow: var(--plane-shadow-2), inset 0 1px 0 var(--edge-hi);
+  padding: 6px;   /* the visible glass bezel around the reading zone */
+}
+/* Specular edge: a 1px gradient border, brightest top-left where light "hits" */
+.glass::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 1;
+  background: linear-gradient(145deg, var(--edge-hi), var(--edge-lo) 35%, var(--edge-lo) 65%, var(--edge-hi));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.plane-1 { background: var(--glass-1); -webkit-backdrop-filter: blur(var(--blur-1)) saturate(var(--sat)); backdrop-filter: blur(var(--blur-1)) saturate(var(--sat)); box-shadow: var(--plane-shadow-1), inset 0 1px 0 var(--edge-hi); }
+.plane-3 { background: var(--glass-3); -webkit-backdrop-filter: blur(var(--blur-3)) saturate(var(--sat)); backdrop-filter: blur(var(--blur-3)) saturate(var(--sat)); box-shadow: var(--plane-shadow-3), inset 0 1px 0 var(--edge-hi); }
+.read {
+  background: var(--read); border-radius: calc(var(--r-2xl) - 6px); padding: var(--s-5);
+  border: 1px solid var(--g-border); color: var(--g-text); height: 100%;
+}
+
+/* Fallbacks: no backdrop-filter support, user prefers reduced transparency, or manual preview */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass, .plane-1, .plane-3 { background: var(--surface); box-shadow: var(--shadow-3); }
+  .read { background: var(--surface); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .glass, .plane-1, .plane-3 { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); box-shadow: var(--shadow-3); }
+  .glass::before { display: none; }
+  .read { background: var(--surface); border-color: var(--border); }
+  .ambient { opacity: 0.35; }
+}
+:root[data-glass="solid"] .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--surface); box-shadow: var(--shadow-3); }
+:root[data-glass="solid"] .glass::before { display: none; }
+:root[data-glass="solid"] .read { background: var(--surface); border-color: var(--border); }
+@media (prefers-contrast: more) {
+  .read { background: var(--surface); border: 2px solid var(--text); }
+  .glass::before { display: none; }
+  .glass { box-shadow: none; }
+  :root { --g-text-2: var(--text); --ctrl-border: var(--text); --track: var(--text-2); }
+}
+
+/* ===================== Base UI ===================== */
+.icon { width: 20px; height: 20px; flex: none; }
+.icon-24 { width: 24px; height: 24px; flex: none; }
+.icon-16 { width: 16px; height: 16px; flex: none; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+button { cursor: pointer; }
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  min-height: var(--tap-min); padding: 0 var(--s-4); border-radius: var(--r-full);
+  border: 1px solid var(--g-border); background: var(--read); color: var(--g-text);
+  font-weight: 550; font-size: 0.9375rem; white-space: nowrap;
+  -webkit-backdrop-filter: blur(var(--blur-1)); backdrop-filter: blur(var(--blur-1));
+  transition: background var(--dur-2) var(--ease-out), transform var(--dur-1) var(--ease-out);
+}
+.btn:hover { background: var(--read-hover); }
+.btn:active { transform: scale(0.97); }
+.icon-btn { width: var(--tap-min); padding: 0; }
+.theme-toggle .moon { display: none; }
+:root[data-theme="dark"] .theme-toggle .sun { display: none; }
+:root[data-theme="dark"] .theme-toggle .moon { display: block; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-toggle .sun { display: none; }
+  :root:not([data-theme="light"]) .theme-toggle .moon { display: block; }
+}
+
+/* ===================== Layout ===================== */
+.page { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: var(--s-4) var(--gutter) var(--s-8); }
+.topbar { display: flex; align-items: center; gap: var(--s-3); padding: 6px; border-radius: var(--r-full); }
+.topbar .read { display: flex; align-items: center; gap: var(--s-3); padding: 4px 4px 4px var(--s-4); border-radius: var(--r-full); width: 100%; }
+.brand { display: inline-flex; align-items: center; gap: var(--s-2); font: 650 1.0625rem/1 var(--font-display); letter-spacing: -0.01em; color: var(--g-text); text-decoration: none; min-height: var(--tap-min); }
+.brand-mark { width: 28px; height: 28px; border-radius: 50%; background: conic-gradient(from 200deg, var(--amb-1), var(--amb-3), var(--amb-2), var(--amb-1)); box-shadow: inset 0 0 0 1px var(--g-border); }
+.room { color: var(--g-text-2); font-size: 0.9375rem; display: flex; align-items: center; gap: var(--s-2); }
+.topbar-end { margin-left: auto; display: flex; gap: var(--s-2); }
+.topbar .btn { border-color: transparent; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.topbar .btn:hover { background: var(--read-sunk); }
+.motion-btn[aria-pressed="true"] { background: var(--read-sunk); }
+@media (max-width: 600px) { .room, .motion-btn .lbl { display: none; } }
+
+.grid {
+  display: grid; gap: var(--s-6); margin-top: var(--s-6);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  grid-template-areas: "np cc" "queue rules";
+  align-items: stretch;
+}
+.np-card .read { display: grid; align-content: center; }
+.np-card { grid-area: np; } .cc-card { grid-area: cc; } .queue-card { grid-area: queue; } .rules-card { grid-area: rules; }
+@media (max-width: 920px) {
+  .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "np" "cc" "queue" "rules"; gap: var(--s-5); }
+}
+h2 { font: 600 var(--step-1)/1.2 var(--font-display); }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); margin-bottom: var(--s-4); }
+.eyebrow { font-size: 0.8125rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--g-text-2); }
+
+/* ===================== Now playing ===================== */
+.np-card .read { container-type: inline-size; }
+.np { display: grid; gap: var(--s-6); grid-template-columns: minmax(0, 1fr); }
+@container (min-width: 600px) { .np { grid-template-columns: minmax(200px, 0.9fr) minmax(0, 1.1fr); align-items: center; } }
+.art {
+  aspect-ratio: 1; border-radius: var(--r-xl); position: relative; overflow: hidden; width: 100%; max-width: 380px; margin-inline: auto;
+  background:
+    radial-gradient(circle at 68% 34%, oklch(92% 0.10 var(--a1)) 0 14%, transparent 15%),
+    radial-gradient(120% 80% at 20% 0%, oklch(72% 0.14 var(--a1)), transparent 70%),
+    linear-gradient(170deg, oklch(62% 0.13 var(--a2)), oklch(32% 0.09 var(--a3)));
+  box-shadow: var(--plane-shadow-2), inset 0 0 0 1px oklch(100% 0 0 / 0.18);
+  transition: --a1 var(--dur-4);
+}
+.art svg { position: absolute; inset: auto 0 0 0; width: 100%; height: 55%; color: oklch(100% 0 0 / 0.5); }
+.meta { min-width: 0; }
+.track-title { font: 650 var(--step-3)/1.1 var(--font-display); letter-spacing: -0.025em; margin-top: var(--s-2); overflow-wrap: anywhere; }
+.track-sub { color: var(--g-text-2); margin: var(--s-2) 0 0; }
+.badges { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-3); }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: var(--r-full); font-size: 0.8125rem; font-weight: 600; background: var(--read-sunk); color: var(--g-text-2); border: 1px solid var(--g-border); }
+
+/* Ranges */
+.range { -webkit-appearance: none; appearance: none; width: 100%; height: var(--tap-min); background: transparent; margin: 0; cursor: pointer; --pct: 0%; }
+.range::-webkit-slider-runnable-track { height: 6px; border-radius: var(--r-full); background: linear-gradient(to right, var(--g-text) var(--pct), var(--track) var(--pct)); }
+.range::-moz-range-track { height: 6px; border-radius: var(--r-full); background: var(--track); }
+.range::-moz-range-progress { height: 6px; border-radius: var(--r-full); background: var(--g-text); }
+.range::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--surface); border: 1px solid var(--ctrl-border); box-shadow: var(--shadow-2); transition: transform var(--dur-1); }
+.range::-moz-range-thumb { width: 20px; height: 20px; border-radius: 50%; background: var(--surface); border: 1px solid var(--ctrl-border); box-shadow: var(--shadow-2); }
+.range:hover::-webkit-slider-thumb { transform: scale(1.12); }
+.range:focus-visible { outline: none; }
+.range:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--primary); outline-offset: 2px; }
+.range:focus-visible::-moz-range-thumb { outline: 2px solid var(--primary); outline-offset: 2px; }
+.scrub { margin-top: var(--s-5); }
+.times { display: flex; justify-content: space-between; font-size: 0.875rem; color: var(--g-text-2); font-variant-numeric: tabular-nums; margin-top: -6px; }
+
+.transport { display: flex; align-items: center; justify-content: center; gap: var(--s-4); margin-top: var(--s-4); }
+.t-btn { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--g-text); transition: background var(--dur-2), transform var(--dur-1); }
+.t-btn:hover { background: var(--read-sunk); }
+.t-btn:active { transform: scale(0.94); }
+.play { width: 68px; height: 68px; background: var(--primary); color: var(--on-primary); box-shadow: var(--shadow-3), inset 0 1px 0 oklch(100% 0 0 / 0.35); }
+.play:hover { background: var(--primary-hover); }
+.play .i-pause { display: none; }
+.play[data-playing="true"] .i-play { display: none; }
+.play[data-playing="true"] .i-pause { display: block; }
+.volume { display: grid; grid-template-columns: 20px minmax(0, 1fr) 20px; align-items: center; gap: var(--s-3); margin-top: var(--s-4); color: var(--g-text-2); }
+
+/* ===================== Control center ===================== */
+.cc-card .read { display: grid; gap: var(--s-5); }
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: var(--s-3); }
+.outputs { display: grid; gap: var(--s-2); }
+.out {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) 22px; align-items: center; gap: var(--s-3);
+  min-height: 60px; padding: var(--s-2) var(--s-3); border-radius: var(--r-lg); cursor: pointer;
+  border: 1px solid transparent; transition: background var(--dur-2), border-color var(--dur-2);
+}
+.out:hover { background: var(--read-sunk); }
+.out:has(input:checked) { background: var(--read-hover); border-color: var(--g-border); box-shadow: var(--shadow-1); }
+.out:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+.out-ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--read-sunk); color: var(--g-text); }
+.out:has(input:checked) .out-ico { background: var(--primary); color: var(--on-primary); }
+.out-name { font-weight: 600; display: block; }
+.out-sub { font-size: 0.875rem; color: var(--g-text-2); display: block; }
+.out input { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; border-radius: 50%; border: 2px solid var(--ctrl-border); display: grid; place-items: center; }
+.out input:checked { border-color: var(--primary); }
+.out input:checked::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+.out input:focus-visible { outline: none; }
+
+.switches { display: grid; gap: var(--s-1); border-top: 1px solid var(--g-border); padding-top: var(--s-4); }
+.switch-row {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); width: 100%;
+  min-height: 56px; padding: var(--s-2) var(--s-3); border-radius: var(--r-lg); border: 0; background: transparent; color: var(--g-text); text-align: left;
+}
+.switch-row:hover { background: var(--read-sunk); }
+.sw-text { display: grid; min-width: 0; flex: 1; }
+.sw-name { font-weight: 600; }
+.sw-sub { font-size: 0.875rem; color: var(--g-text-2); }
+.track-sw { width: 46px; height: 28px; border-radius: var(--r-full); background: var(--track); border: 1px solid var(--ctrl-border); position: relative; flex: none; transition: background var(--dur-2) var(--ease-out); }
+.track-sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); box-shadow: var(--shadow-1); transition: transform var(--dur-2) var(--ease-spring); }
+[aria-checked="true"] .track-sw { background: var(--primary); border-color: var(--primary); }
+[aria-checked="true"] .track-sw::after { transform: translateX(18px); background: var(--on-primary); }
+.sw-state { font-size: 0.8125rem; font-weight: 600; color: var(--g-text-2); min-width: 2.2em; text-align: right; }
+
+/* ===================== Queue ===================== */
+.queue { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-1); counter-reset: q; }
+.q-btn {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--s-3); align-items: center; width: 100%;
+  min-height: 60px; padding: var(--s-2); border-radius: var(--r-lg); border: 1px solid transparent; background: transparent; color: var(--g-text); text-align: left;
+}
+.q-btn:hover { background: var(--read-sunk); }
+.q-btn[aria-current="true"] { background: var(--read-hover); border-color: var(--g-border); }
+.q-art { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(150deg, oklch(75% 0.13 var(--a1)), oklch(38% 0.10 var(--a3))); box-shadow: inset 0 0 0 1px oklch(100% 0 0 / 0.2); display: grid; place-items: center; color: oklch(100% 0 0); }
+.q-art svg { display: none; }
+.q-btn[aria-current="true"] .q-art svg { display: block; filter: drop-shadow(0 1px 2px oklch(0% 0 0 / 0.5)); }
+.q-title { font-weight: 600; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-artist { font-size: 0.875rem; color: var(--g-text-2); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-dur { font-size: 0.875rem; color: var(--g-text-2); font-variant-numeric: tabular-nums; padding-right: var(--s-2); }
+.count { font-size: 0.875rem; color: var(--g-text-2); font-variant-numeric: tabular-nums; }
+
+/* ===================== Glass rules ===================== */
+.rules { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-3); counter-reset: r; }
+.rules li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s-3); font-size: 0.9375rem; line-height: 1.5; }
+.rules li svg { color: var(--ok-text); margin-top: 2px; }
+.rules code { font-family: var(--font-mono); font-size: 0.85em; background: var(--read-sunk); padding: 1px 5px; border-radius: var(--r-xs); overflow-wrap: anywhere; }
+.rules-card .switch-row { margin-top: var(--s-4); border-top: 1px solid var(--g-border); border-radius: 0 0 var(--r-lg) var(--r-lg); }
+.rules-intro { color: var(--g-text-2); margin: 0 0 var(--s-4); font-size: 0.9375rem; max-width: var(--measure); }
+
+/* ===================== Floating capsule (plane 3) ===================== */
+.capsule {
+  position: fixed; left: 50%; bottom: var(--s-4); transform: translateX(-50%); z-index: var(--z-sticky);
+  border-radius: var(--r-full); padding: 5px; width: max-content; max-width: calc(100% - 2 * var(--s-4));
+}
+.capsule .read { display: flex; align-items: center; gap: var(--s-3); padding: 6px var(--s-4) 6px 6px; border-radius: var(--r-full); min-height: 52px; }
+.cap-art { width: 40px; height: 40px; border-radius: 50%; flex: none; background: linear-gradient(150deg, oklch(75% 0.13 var(--a1)), oklch(38% 0.10 var(--a3))); }
+.cap-text { min-width: 0; font-size: 0.9375rem; line-height: 1.3; }
+.cap-text strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cap-text span { color: var(--g-text-2); font-size: 0.8125rem; display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.eq { display: flex; gap: 2px; align-items: flex-end; height: 14px; color: var(--primary); }
+.eq i { width: 3px; background: currentColor; border-radius: 1px; height: 40%; }
+.eq i:nth-child(2) { height: 100%; } .eq i:nth-child(3) { height: 65%; }
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"><path d="M7 4.5v15l12.5-7.5L7 4.5Z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4.5" width="4.25" height="15" rx="1.25"/><rect x="13.75" y="4.5" width="4.25" height="15" rx="1.25"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M18 6v12l-9-6 9-6Z"/><path d="M6 6v12" fill="none"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6v12l9-6-9-6Z"/><path d="M18 6v12" fill="none"/></symbol>
+  <symbol id="i-vol-low" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-vol-high" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 9.5a3.5 3.5 0 0 1 0 5M18.5 6.5a8 8 0 0 1 0 11"/></symbol>
+  <symbol id="i-speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M12 6h.01"/></symbol>
+  <symbol id="i-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/></symbol>
+  <symbol id="i-tv" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="13" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-wind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.8 19.6A2 2 0 1 0 14 16H2M17.5 8a2.5 2.5 0 1 1 2 4H2M9.8 4.4A2 2 0 1 1 11 8H2"/></symbol>
+  <symbol id="i-pause-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M10 15V9M14 15V9"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1Z"/></symbol>
+  <symbol id="i-bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><path d="M6 16v-4M10 16V8M14 16v-6M18 16v-2"/></symbol>
+  <symbol id="i-spatial" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"/></symbol>
+</svg>
+
+<div class="ambient" id="ambient" aria-hidden="true">
+  <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div>
+  <svg class="waves" viewBox="0 0 1200 400" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.5">
+    <path d="M0 220 C 200 160, 400 300, 600 230 S 1000 150, 1200 220"/>
+    <path d="M0 260 C 220 200, 420 340, 620 270 S 1000 190, 1200 260" opacity="0.7"/>
+    <path d="M0 300 C 240 240, 440 380, 640 310 S 1000 230, 1200 300" opacity="0.45"/>
+    <circle cx="930" cy="90" r="70" opacity="0.5"/>
+  </svg>
+</div>
+
+<div class="page">
+  <header class="glass plane-1 topbar">
+    <div class="read">
+      <a class="brand" href="#" aria-label="Halcyon home"><span class="brand-mark" aria-hidden="true"></span>Halcyon</a>
+      <span class="room"><svg class="icon-16" aria-hidden="true"><use href="#i-home"/></svg>Fennel Street home</span>
+      <div class="topbar-end">
+        <button class="btn motion-btn" type="button" id="motionBtn" aria-pressed="false">
+          <svg class="icon" aria-hidden="true"><use href="#i-pause-sm"/></svg><span class="lbl">Pause background motion</span>
+        </button>
+        <button class="btn icon-btn theme-toggle" type="button" aria-label="Switch to dark theme">
+          <svg class="icon sun" aria-hidden="true"><use href="#i-moon"/></svg>
+          <svg class="icon moon" aria-hidden="true"><use href="#i-sun"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="grid">
+    <!-- Plane 2: Now playing -->
+    <section class="glass np-card" aria-labelledby="np-h">
+      <div class="read">
+        <h1 class="visually-hidden">Now playing</h1>
+        <div class="np">
+          <div class="art" id="art" role="img" aria-label="Album art for Saltglass: a pale sun over layered sea lines" style="--a1:55;--a2:20;--a3:300">
+            <svg viewBox="0 0 200 110" preserveAspectRatio="none" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M0 40 C 40 25, 70 55, 110 40 S 170 25, 200 40"/>
+              <path d="M0 62 C 40 47, 70 77, 110 62 S 170 47, 200 62" opacity="0.75"/>
+              <path d="M0 84 C 40 69, 70 99, 110 84 S 170 69, 200 84" opacity="0.5"/>
+            </svg>
+          </div>
+          <div class="meta">
+            <p class="eyebrow" id="np-h">Now playing</p>
+            <h2 class="track-title" id="title">Low Tide Choir</h2>
+            <p class="track-sub"><span id="artist">Marisol Vey</span> &middot; <span id="album">Saltglass</span></p>
+            <div class="badges">
+              <span class="badge"><svg class="icon-16" aria-hidden="true"><use href="#i-spatial"/></svg>Spatial</span>
+              <span class="badge">Lossless 24-bit</span>
+            </div>
+
+            <div class="scrub">
+              <label for="seek" class="visually-hidden">Seek</label>
+              <input class="range" type="range" id="seek" min="0" max="252" value="84" step="1">
+              <div class="times" aria-hidden="true"><span id="elapsed">1:24</span><span id="remaining">-2:48</span></div>
+            </div>
+
+            <div class="transport">
+              <button class="t-btn" type="button" id="prev" aria-label="Previous track"><svg class="icon-24" aria-hidden="true"><use href="#i-prev"/></svg></button>
+              <button class="t-btn play" type="button" id="play" aria-label="Play" data-playing="false">
+                <svg class="icon-24 i-play" aria-hidden="true"><use href="#i-play"/></svg>
+                <svg class="icon-24 i-pause" aria-hidden="true"><use href="#i-pause"/></svg>
+              </button>
+              <button class="t-btn" type="button" id="next" aria-label="Next track"><svg class="icon-24" aria-hidden="true"><use href="#i-next"/></svg></button>
+            </div>
+
+            <div class="volume">
+              <svg class="icon" aria-hidden="true"><use href="#i-vol-low"/></svg>
+              <label for="vol" class="visually-hidden">Volume</label>
+              <input class="range" type="range" id="vol" min="0" max="100" value="62" aria-valuetext="62 percent">
+              <svg class="icon" aria-hidden="true"><use href="#i-vol-high"/></svg>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plane 2: Control center -->
+    <section class="glass cc-card" aria-labelledby="cc-h">
+      <div class="read">
+        <fieldset>
+          <legend><h2 id="cc-h">Play on</h2></legend>
+          <div class="outputs">
+            <label class="out">
+              <span class="out-ico" aria-hidden="true"><svg class="icon"><use href="#i-speaker"/></svg></span>
+              <span><span class="out-name">Living room</span><span class="out-sub">2 ceiling speakers</span></span>
+              <input type="radio" name="output" value="Living room" checked>
+            </label>
+            <label class="out">
+              <span class="out-ico" aria-hidden="true"><svg class="icon"><use href="#i-speaker"/></svg></span>
+              <span><span class="out-name">Kitchen</span><span class="out-sub">Shelf speaker</span></span>
+              <input type="radio" name="output" value="Kitchen">
+            </label>
+            <label class="out">
+              <span class="out-ico" aria-hidden="true"><svg class="icon"><use href="#i-tv"/></svg></span>
+              <span><span class="out-name">Den TV</span><span class="out-sub">Soundbar, 5.1</span></span>
+              <input type="radio" name="output" value="Den TV">
+            </label>
+            <label class="out">
+              <span class="out-ico" aria-hidden="true"><svg class="icon"><use href="#i-headphones"/></svg></span>
+              <span><span class="out-name">Studio headphones</span><span class="out-sub">Battery 78%</span></span>
+              <input type="radio" name="output" value="Studio headphones">
+            </label>
+          </div>
+        </fieldset>
+
+        <div class="switches" role="group" aria-label="Sound settings">
+          <button class="switch-row" type="button" role="switch" aria-checked="true" data-sw>
+            <span class="sw-text"><span class="sw-name">Spatial audio</span><span class="sw-sub">Head-tracked on headphones</span></span>
+            <span class="sw-state" aria-hidden="true">On</span><span class="track-sw" aria-hidden="true"></span>
+          </button>
+          <button class="switch-row" type="button" role="switch" aria-checked="false" data-sw>
+            <span class="sw-text"><span class="sw-name">Crossfade</span><span class="sw-sub">Blend 6 seconds between tracks</span></span>
+            <span class="sw-state" aria-hidden="true">Off</span><span class="track-sw" aria-hidden="true"></span>
+          </button>
+          <button class="switch-row" type="button" role="switch" aria-checked="true" data-sw>
+            <span class="sw-text"><span class="sw-name">Volume leveling</span><span class="sw-sub">Keep loud and quiet tracks even</span></span>
+            <span class="sw-state" aria-hidden="true">On</span><span class="track-sw" aria-hidden="true"></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Plane 1: Queue -->
+    <section class="glass plane-1 queue-card" aria-labelledby="q-h">
+      <div class="read">
+        <div class="card-head"><h2 id="q-h">Up next</h2><span class="count" id="qCount">5 tracks, 21 min</span></div>
+        <ol class="queue" id="queue"></ol>
+      </div>
+    </section>
+
+    <!-- Plane 1: Glass rules (honest documentation) -->
+    <section class="glass plane-1 rules-card" aria-labelledby="r-h">
+      <div class="read">
+        <div class="card-head"><h2 id="r-h">Glass rules</h2></div>
+        <p class="rules-intro">How this page keeps glass readable. Every rule is live in the CSS above.</p>
+        <ul class="rules">
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Blur and saturate the backdrop with <code>backdrop-filter</code>, never the content.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Put text only on a reading zone of 70% opacity or more, and check 4.5:1 against the brightest and darkest spot behind it.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Use a 1px specular edge (gradient border, bright top-left) instead of a heavy outline.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Stop at 3 depth planes. Closer means more blur, more opacity and a bigger shadow.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Fall back to solid surfaces when <code>backdrop-filter</code> is unsupported or <code>prefers-reduced-transparency</code> is set.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Under <code>prefers-contrast: more</code>, make reading zones opaque and borders solid.</span></li>
+          <li><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>Keep ambient motion slow, give it a visible pause button, and stop it for reduced motion.</span></li>
+        </ul>
+        <button class="switch-row" type="button" role="switch" aria-checked="false" id="solidSw">
+          <span class="sw-text"><span class="sw-name">Preview solid surfaces</span><span class="sw-sub">What users with reduced transparency see</span></span>
+          <span class="sw-state" aria-hidden="true">Off</span><span class="track-sw" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Plane 3: floating capsule -->
+<aside class="glass plane-3 capsule" aria-label="Playback summary">
+  <div class="read">
+    <span class="cap-art" id="capArt" aria-hidden="true" style="--a1:55;--a3:300"></span>
+    <div class="cap-text">
+      <strong id="capTitle">Low Tide Choir</strong>
+      <span><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="capStatus" role="status">Paused on Living room</span></span>
+    </div>
+  </div>
+</aside>
+
+<script>
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+
+  /* Theme */
+  var tt = $('.theme-toggle');
+  function eff() { return root.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'); }
+  function syncTheme() { tt.setAttribute('aria-label', eff() === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'); }
+  tt.addEventListener('click', function () { root.dataset.theme = eff() === 'dark' ? 'light' : 'dark'; syncTheme(); });
+  syncTheme();
+
+  /* Ambient motion pause (also off under reduced motion) */
+  var amb = $('#ambient'), mb = $('#motionBtn'), reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  function setMotion(paused) {
+    amb.dataset.paused = String(paused);
+    mb.setAttribute('aria-pressed', String(paused));
+    $('.lbl', mb).textContent = paused ? 'Resume background motion' : 'Pause background motion';
+    mb.setAttribute('aria-label', $('.lbl', mb).textContent);
+    $('use', mb).setAttribute('href', paused ? '#i-wind' : '#i-pause-sm');
+  }
+  mb.addEventListener('click', function () { setMotion(amb.dataset.paused !== 'true'); });
+  setMotion(reduce.matches);
+
+  /* Tracks */
+  var tracks = [
+    { t: 'Low Tide Choir', a: 'Marisol Vey', al: 'Saltglass', d: 252, h: [55, 20, 300] },
+    { t: 'Paper Lanterns', a: 'The Hollow Coast', al: 'Night Ferry', d: 218, h: [85, 40, 260] },
+    { t: 'Northbound, Slowly', a: 'Ines Arkady', al: 'Cold Frames', d: 304, h: [200, 230, 280] },
+    { t: 'Amber Hours', a: 'Teo Lindqvist', al: 'Amber Hours', d: 231, h: [70, 45, 10] },
+    { t: 'Glasshouse', a: 'Junebug Static', al: 'Greenroom', d: 267, h: [150, 180, 250] }
+  ];
+  var cur = 0, playing = false, timer = null;
+  var seek = $('#seek'), vol = $('#vol'), play = $('#play'), output = 'Living room';
+  function mmss(s) { s = Math.round(s); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function words(s) { s = Math.round(s); var m = Math.floor(s / 60), r = s % 60; return (m ? m + (m === 1 ? ' minute ' : ' minutes ') : '') + r + (r === 1 ? ' second' : ' seconds'); }
+  function fill(r) { r.style.setProperty('--pct', ((r.value - r.min) / (r.max - r.min) * 100) + '%'); }
+  function syncSeek() {
+    var d = tracks[cur].d, v = +seek.value;
+    $('#elapsed').textContent = mmss(v);
+    $('#remaining').textContent = '-' + mmss(d - v);
+    seek.setAttribute('aria-valuetext', words(v) + ' of ' + words(d));
+    fill(seek);
+  }
+  function syncStatus() { $('#capStatus').textContent = (playing ? 'Playing on ' : 'Paused on ') + output; }
+
+  var queue = $('#queue');
+  tracks.forEach(function (tr, i) {
+    var li = document.createElement('li');
+    li.innerHTML = '<button class="q-btn" type="button"><span class="q-art" aria-hidden="true"><svg class="icon-16"><use href="#i-bars"/></svg></span>' +
+      '<span style="min-width:0"><span class="q-title"></span><span class="q-artist"></span></span><span class="q-dur"></span></button>';
+    var b = $('button', li);
+    b.style.setProperty('--a1', tr.h[0]); b.style.setProperty('--a3', tr.h[2]);
+    $('.q-title', li).textContent = tr.t; $('.q-artist', li).textContent = tr.a; $('.q-dur', li).textContent = mmss(tr.d);
+    b.setAttribute('aria-label', 'Play ' + tr.t + ' by ' + tr.a + ', ' + words(tr.d));
+    b.addEventListener('click', function () { load(i); setPlaying(true); });
+    queue.appendChild(li);
+  });
+
+  function load(i, keep) {
+    cur = (i + tracks.length) % tracks.length;
+    var tr = tracks[cur];
+    $('#title').textContent = tr.t; $('#artist').textContent = tr.a; $('#album').textContent = tr.al;
+    var art = $('#art');
+    art.style.setProperty('--a1', tr.h[0]); art.style.setProperty('--a2', tr.h[1]); art.style.setProperty('--a3', tr.h[2]);
+    art.setAttribute('aria-label', 'Album art for ' + tr.al);
+    var cap = $('#capArt'); cap.style.setProperty('--a1', tr.h[0]); cap.style.setProperty('--a3', tr.h[2]);
+    $('#capTitle').textContent = tr.t;
+    seek.max = tr.d; if (!keep) seek.value = 0;
+    $$('.q-btn', queue).forEach(function (b, j) { if (j === cur) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+    syncSeek();
+  }
+  function setPlaying(on) {
+    playing = on;
+    play.dataset.playing = String(on);
+    play.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    clearInterval(timer);
+    if (on) timer = setInterval(function () {
+      if (+seek.value >= +seek.max) { load(cur + 1); return; }
+      seek.value = +seek.value + 1; syncSeek();
+    }, 1000);
+    syncStatus();
+  }
+  play.addEventListener('click', function () { setPlaying(!playing); });
+  $('#prev').addEventListener('click', function () {
+    if (+seek.value > 3) { seek.value = 0; syncSeek(); } else load(cur - 1);
+  });
+  $('#next').addEventListener('click', function () { load(cur + 1); });
+  seek.addEventListener('input', syncSeek);
+  vol.addEventListener('input', function () { vol.setAttribute('aria-valuetext', vol.value + ' percent'); fill(vol); });
+  fill(vol);
+
+  $$('input[name="output"]').forEach(function (r) {
+    r.addEventListener('change', function () { output = r.value; syncStatus(); });
+  });
+
+  function wireSwitch(b, onChange) {
+    b.addEventListener('click', function () {
+      var on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', String(on));
+      $('.sw-state', b).textContent = on ? 'On' : 'Off';
+      onChange && onChange(on);
+    });
+  }
+  $$('[data-sw]').forEach(function (b) { wireSwitch(b); });
+  wireSwitch($('#solidSw'), function (on) { if (on) root.dataset.glass = 'solid'; else delete root.dataset.glass; });
+
+  load(0, true);
+  syncStatus();
+})();
+</script>
+</body>
+</html>
