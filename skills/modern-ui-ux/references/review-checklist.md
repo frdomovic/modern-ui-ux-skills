@@ -215,6 +215,15 @@ Refuse to build these; flag them in reviews as **blockers** (they are increasing
 
 ---
 
+## 16. Generic look and craft floor
+
+- [ ] No more than one tell from `anti-ai-slop.md`, and that one is deliberate.
+- [ ] `scripts/slop_check.py` run on changed files; findings fixed or justified.
+- [ ] Browser surfaces themed: `::selection`, `caret-color`, `scrollbar-color`, `accent-color`, focus ring, `text-underline-offset`, tabular numerals.
+- [ ] Copy is specific: no generic claims, no "Not X. Y." cadence, no invented numbers.
+- [ ] Every brief requirement is present and findable within seconds.
+- [ ] For a scored review, use `critique-rubric.md` (heuristics /40, cognitive load, personas).
+
 ## Severity rubric
 
 | Severity | Definition | Examples | Action |

@@ -2,7 +2,7 @@
 
 A Claude Code skill that runs a modern (2026/2027) UI/UX design process whenever you ask Claude to design, build, restyle or review an interface.
 
-It packages the **30 Laws of UX**, the **7 fundamental UX principles (2026)**, **WCAG 2.2 AA and the European Accessibility Act**, **agentic-AI UX patterns**, **2026-2027 visual trends**, a set of **OKLCH design tokens** and **10 production-grade HTML reference designs** into one skill. Claude follows it the way a senior product designer would.
+It packages the **30 Laws of UX**, the **7 fundamental UX principles (2026)**, **WCAG 2.2 AA and the European Accessibility Act**, **agentic-AI UX patterns**, **2026-2027 visual trends**, **anti-"AI slop" rules with a source scanner**, **named design moves** for vague requests (bolder, quieter, distill, polish, harden...), a **scored critique rubric**, a set of **OKLCH design tokens** and **10 production-grade HTML reference designs** into one skill. Claude follows it the way a senior product designer would.
 
 ![Laws of UX visual explainer](skills/modern-ui-ux/images/laws-of-ux-visual.png)
 
@@ -55,12 +55,17 @@ skills/modern-ui-ux/
 │   ├── ai-agent-ux.md            # chat, copilots, agentic patterns, generative UI
 │   ├── trends-2026-2027.md       # 24 trends: when to use, when not, CSS recipes
 │   ├── mobile-platforms.md       # touch, iOS 26 / Liquid Glass, Material 3 Expressive
-│   └── review-checklist.md       # pre-ship checklist + critique template
+│   ├── review-checklist.md       # pre-ship checklist + critique template
+│   ├── anti-ai-slop.md           # generic-AI design tells, fixes, the Craft floor
+│   ├── design-context.md         # surface modes, PRODUCT.md / DESIGN.md, refine vs redesign
+│   ├── design-commands.md        # "make it pop" -> bolder, quieter, distill, polish, harden...
+│   └── critique-rubric.md        # heuristics /40, cognitive load, personas, P0-P3
 ├── assets/tokens.css             # drop-in tokens: OKLCH, fluid type, dark mode, motion
 ├── examples/                     # 10 self-contained HTML reference designs
 ├── images/                       # screenshots of every example (light, dark, mobile)
 └── scripts/
     ├── contrast.py               # WCAG contrast checker (hex / rgb / oklch)
+    ├── slop_check.py             # scan source for generic-AI design tells
     └── screenshot.sh             # regenerate screenshots with headless Chrome
 ```
 
@@ -79,6 +84,7 @@ Open `skills/modern-ui-ux/examples/index.html` in a browser. Every page supports
 
 ```bash
 python3 skills/modern-ui-ux/scripts/contrast.py "oklch(53% 0.016 262)" "#ffffff"
+python3 skills/modern-ui-ux/scripts/slop_check.py src/   # generic-look tells (exit 2 = findings)
 ./skills/modern-ui-ux/scripts/screenshot.sh            # all pages
 ./skills/modern-ui-ux/scripts/screenshot.sh landing-page
 ```

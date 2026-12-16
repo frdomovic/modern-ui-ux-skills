@@ -1,6 +1,6 @@
 ---
 name: modern-ui-ux
-description: Modern UI/UX design system and review process for 2026/2027. Use this skill whenever the task involves designing, building, restyling, reviewing or critiquing any user interface or user experience - web pages, landing pages, dashboards, apps, mobile screens, components, forms, onboarding, navigation, empty/error/loading states, design systems, tokens, colour palettes, typography, layout, motion, accessibility, dark mode, AI/agent/chat interfaces, HTML/CSS/React/Vue/Svelte/SwiftUI/Compose UI code, Figma-style mockups or "make it look better / more modern / more polished". Covers all 30 Laws of UX, the 7 core UX principles (2026), WCAG 2.2 + European Accessibility Act, agentic-AI UX patterns, 2026-2027 visual trends, and ships ready HTML reference designs and CSS tokens.
+description: Modern UI/UX design system and review process for 2026/2027. Use this skill whenever the task involves designing, building, restyling, reviewing or critiquing any user interface or user experience - web pages, landing pages, dashboards, apps, mobile screens, components, forms, onboarding, navigation, empty/error/loading states, design systems, tokens, colour palettes, typography, layout, motion, accessibility, dark mode, AI/agent/chat interfaces, HTML/CSS/React/Vue/Svelte/SwiftUI/Compose UI code, Figma-style mockups or "make it look better / more modern / more polished". Covers all 30 Laws of UX, the 7 core UX principles (2026), WCAG 2.2 + European Accessibility Act, agentic-AI UX patterns, 2026-2027 visual trends, a catalogue of generic "AI slop" design tells with a source scanner, named design moves (bolder, quieter, distill, polish, harden...), a scored critique rubric, and ships ready HTML reference designs and CSS tokens.
 ---
 
 # Modern UI/UX (2026/2027)
@@ -23,24 +23,29 @@ This skill is a process, not a mood board. Follow the workflow below for *any* d
 | 2026-2027 visual trends and when (not) to use them | `references/trends-2026-2027.md` |
 | Mobile / touch / native platform specifics | `references/mobile-platforms.md` |
 | Final pre-ship review checklist | `references/review-checklist.md` |
+| Generic "AI look" tells to avoid + the Craft floor | `references/anti-ai-slop.md` |
+| Surface modes, PRODUCT.md / DESIGN.md, refine vs redesign | `references/design-context.md` |
+| Vague requests ("make it pop", "clean it up") mapped to playbooks | `references/design-commands.md` |
+| Scored critique: heuristics /40, cognitive load, personas, P0-P3 | `references/critique-rubric.md` |
 | Drop-in tokens (OKLCH, fluid type, dark mode, motion) | `assets/tokens.css` |
 | Working reference designs to copy patterns from | `examples/*.html` (open `examples/index.html`) |
 | Screenshots of the reference designs | `images/*.png` |
 | Contrast checker CLI | `scripts/contrast.py` |
+| Generic-look source scanner | `scripts/slop_check.py <path>` |
 
 Load only the references the task needs. For a quick tweak, the **Non-negotiables** below are enough.
 For a new screen/app, read `visual-foundations.md`, `components-patterns.md` and the closest `examples/*.html` first.
 
 ## Workflow (do this every time)
 
-1. **Frame** - In one or two sentences, state: who the user is, their context (device, environment, urgency, hands/eyes free?), and the single primary job of this screen. If the project already has a design system, tokens, component library or brand, **use it** - consistency with the product beats this skill's defaults (Jakob's Law, Consistency principle).
+1. **Frame** - In one or two sentences, state: who the user is, their context (device, environment, urgency, hands/eyes free?), the single primary job of this screen, and its **mode** (Persuade, Operate, Read, Experience; see `design-context.md`). Read `PRODUCT.md` / `DESIGN.md` if the project has them. If the project already has a design system, tokens, component library or brand, **use it** - consistency with the product beats this skill's defaults (Jakob's Law, Consistency principle). Decide whether this is a **refinement** (keep the incumbent look) or a **redesign** (old look is an anti-reference). Map vague requests to a move in `design-commands.md`.
 2. **Structure before style** - Decide information hierarchy: the one primary action, the 2-4 secondary items, what is progressively disclosed. Chunk content into groups (Proximity, Common Region, Chunking). Cut options (Hick's Law, Choice Overload). Put the 20% of features used 80% of the time up front (Pareto).
-3. **Pick a direction** - Choose an intentional aesthetic that fits the audience (see `trends-2026-2027.md`): e.g. calm utilitarian SaaS, editorial/type-first marketing, data-dense pro tool, warm consumer, spatial/glass. Commit to it. Avoid generic "AI default" looks (purple gradient hero + three identical cards + emoji icons).
+3. **Pick a direction** - Choose an intentional aesthetic that fits the audience (see `trends-2026-2027.md`): e.g. calm utilitarian SaaS, editorial/type-first marketing, data-dense pro tool, warm consumer, spatial/glass. Commit to it. Name 2-3 anti-references. Avoid generic "AI default" looks (see `anti-ai-slop.md`: purple gradient hero, gradient text, Inter for everything, eyebrow labels on every heading, three identical icon-tile cards, hero-metric rows, glows in dark mode, beige editorial, sticker brutalism). Persuade/Experience: full commitment. Operate/Read: ambition shows as precision and restraint.
 4. **Build on tokens** - Use semantic tokens (`--bg`, `--surface`, `--text`, `--text-2`, `--primary`, `--border`, `--control-border` for input outlines) and the spacing/type scale from `assets/tokens.css` (or the project's own). No magic numbers, no raw hex scattered in components.
 5. **Design every state** - default, hover, focus-visible, active/pressed, disabled, loading (skeleton), empty, error, success, offline, overflow/long text, first-run. Missing states are the #1 tell of amateur UI.
 6. **Make it accessible while building, not after** - semantic HTML, labels, contrast, keyboard path, focus order, target sizes, reduced motion. See Non-negotiables.
 7. **Add motion last, and with purpose** - feedback, continuity, attention. 100-400 ms, ease-out on enter. Respect `prefers-reduced-motion`.
-8. **Self-review** - Run `references/review-checklist.md` mentally (or literally). If you can render it (browser/screenshot tool available), look at it at 375px and 1440px, in light and dark, before declaring done.
+8. **Self-review** - Run `references/review-checklist.md` mentally (or literally). If you can render it (browser/screenshot tool available), look at it at 375px and 1440px, in light and dark, before declaring done. Walk the **Craft floor** in `anti-ai-slop.md` and run `scripts/slop_check.py` on changed files. For reviews, score with `critique-rubric.md`.
 9. **Explain briefly** - When handing over, name the 2-4 key design decisions and the law/principle behind each in one line. No essays.
 
 ## Non-negotiables (apply even to one-line UI changes)
@@ -97,12 +102,17 @@ When the UI includes AI generation, chat, copilots or autonomous agents, also re
 - Infinite spinners with no explanation; layout shift when content loads; hover-only affordances on touch devices.
 - Glassmorphism/gradients that drop text contrast below 4.5:1; motion that loops forever or can't be paused.
 - Disabling zoom (`user-scalable=no`), removing focus outlines without replacement, `div` with `onclick` instead of `button`.
+- Generic-AI look: gradient text, purple-to-blue gradients, radial glows, cards nested in cards, identical icon-tile card grids, kicker labels above every heading, grey text on coloured surfaces, hard offset shadows or side-tab accent borders by default, bounce easing, every section fading up on scroll, content hidden until JS runs.
+- Generic copy: "world-class", "seamless", "next-generation", "Not X. Y." slogans, em-dashes everywhere, invented numbers or testimonials.
+- Unthemed browser defaults: selection, caret, scrollbars, focus ring, underline offset, proportional digits in tables.
 
 ## Output defaults when no design system exists
 
 - Start from `assets/tokens.css` (inline it or import it). Change `--hue` to re-brand.
-- Font: Inter / Inter Tight (or Geist, Manrope, IBM Plex Sans, Instrument Sans) + a mono for numbers/code. Use `font-variant-numeric: tabular-nums` for tables and metrics.
-- Radius 10-14 px for cards, 8-10 px for inputs/buttons, full for pills/avatars - pick one family and stay consistent.
-- Shadows: soft, layered, low opacity; prefer borders + subtle surface steps over heavy shadows.
+- Font: a neutral text face for product UI (Geist, Manrope, IBM Plex Sans, Instrument Sans, Inter) and, for Persuade/Experience surfaces, a display face with character - never one default sans for everything. Mono only for code and aligned numbers. Use `font-variant-numeric: tabular-nums` for tables and metrics.
+- Radius 12-16 px for cards (never nested cards), 8-10 px for inputs/buttons, full for pills/avatars - pick one family and stay consistent.
+- Shadows: soft, layered, low opacity, with a real offset; declare elevation once (border **or** shadow, not a hairline under a wide shadow).
+- Type: display max ~6rem, tracking never below -0.04em, `text-wrap: balance` on headings.
+- Motion: one authored moment per page, exponential ease-out, starting from a visible state.
 - Icons: Lucide (inline SVG, 1.5-2 px stroke, 16/20/24 px).
 - Light theme default with a designed dark theme.
